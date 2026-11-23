@@ -1,4 +1,4 @@
-const CACHE = 'prov910-supabase-reviews-v17';
+const CACHE = 'prov910-supabase-reviews-v18';
 const FILES = [
   './', './index.html', './sobre-mi.html', './productos.html', './producto.html', './contacto.html', './blog.html', './reviews.html',
   './styles.css', './app.js', './manifest.webmanifest',
@@ -22,8 +22,7 @@ const FILES = [
   './assets/ring-08-ichthys.jpg', './assets/ring-09-braided-cross.jpg', './assets/ring-10-alpha-omega.jpg',
   './assets/ring-11-lords-prayer.jpg', './assets/ring-12-hammered-gold-cross.jpg', './assets/ring-13-roman-cross.jpg',
   './assets/ring-14-templar-shield.jpg', './assets/ring-15-carbon-cross.jpg',
-  './anillo-cruz-clasico.html', './anillo-ichthys.html', './anillo-minimalista.html', './anillo-cruz-dorada.html',
-  './anillo-cruz-celta.html', './anillo-sello-vintage.html', './anillo-cruz-jerusalen.html', './anillo-cruz-ancha.html',
+'./anillo-cruz-jerusalen.html', './anillo-cruz-ancha.html',
   './anillo-corona-espinas.html', './anillo-ichthys-plata.html', './anillo-cruz-trenzada.html', './anillo-alfa-omega.html',
   './anillo-padre-nuestro.html', './anillo-cruz-martillada.html', './anillo-iv-plus.html', './anillo-escudo-templario.html',
   './anillo-cruz-carbono.html'
