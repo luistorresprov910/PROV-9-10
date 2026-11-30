@@ -44,15 +44,19 @@ function openCart(){$('#cartDrawer').classList.remove('hidden');$('#scrim').clas
 function showModal(id){const modal=$('#'+id);if(!modal)return;modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');}function hideModal(id){const modal=$('#'+id);if(!modal)return;modal.classList.add('hidden');modal.setAttribute('aria-hidden','true');}
 $('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');$('#accountBtn').onclick=()=>showModal('accountModal');$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
 if($('#contactForm'))$('#contactForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const subject=encodeURIComponent('Consulta desde la web PROV 9:10');const body=encodeURIComponent(`Nombre: ${d.get('name')}\nCorreo: ${d.get('email')}\n\n${d.get('message')}`);$('#contactMsg').textContent='Se abrirá tu aplicación de correo para enviar el mensaje.';location.href=`mailto:hola@prov910.com?subject=${subject}&body=${body}`;};
+const PROV910_AUTH_REDIRECT = 'https://luistorresprov910.github.io/PROV-9-10/index.html';
 let currentAuthSession = null;
+let authBusy = false;
 function setAuthMode(mode){
  authMode=mode;
  $('#authTitle').textContent=mode==='login'?'Iniciar sesión':'Crear cuenta';
  $('#authSubmit').textContent=mode==='login'?'Iniciar sesión':'Crear cuenta';
  $('#authNameWrap').classList.toggle('hidden',mode==='login');
  $('#authConsentWrap').classList.toggle('hidden',mode==='login');
+ $('#authForm [name="name"]').required=mode==='signup';
  $('#authForm [name="guideConsent"]').required=mode==='signup';
  $('#toggleAuth').textContent=mode==='login'?'¿No tienes cuenta? Crear cuenta':'¿Ya tienes cuenta? Iniciar sesión';
+ if(authResendButton) authResendButton.classList.add('hidden');
 }
 function syncAuthUI(session){
  currentAuthSession=session||null;
@@ -68,6 +72,26 @@ function syncAuthUI(session){
    setAuthMode('login');
  }
 }
+const authForm=$('#authForm');
+const authResendButton=document.createElement('button');
+authResendButton.type='button';
+authResendButton.className='text-btn hidden';
+authResendButton.textContent='Reenviar correo de confirmación';
+authResendButton.addEventListener('click',async()=>{
+ if(!sb){$('#authMessage').textContent='No se ha podido conectar con Supabase.';return;}
+ const email=String(new FormData(authForm).get('email')||'').trim();
+ if(!email){$('#authMessage').textContent='Escribe tu correo electrónico primero.';return;}
+ authResendButton.disabled=true;
+ $('#authMessage').textContent='Enviando un nuevo correo de confirmación…';
+ try{
+   const {error}=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:PROV910_AUTH_REDIRECT}});
+   if(error) throw error;
+   $('#authMessage').textContent='Si la cuenta necesita confirmación, recibirás un nuevo correo. Utiliza únicamente el enlace más reciente; los anteriores pueden dejar de funcionar.';
+ }catch(error){
+   $('#authMessage').textContent=error.message||'No se ha podido reenviar el correo. Espera un momento e inténtalo otra vez.';
+ }finally{authResendButton.disabled=false;}
+});
+authForm?.insertAdjacentElement('afterend',authResendButton);
 async function downloadMemberGuide(event){
  event?.preventDefault();
  if(!sb||!currentAuthSession){
@@ -97,33 +121,47 @@ if(guideLink){
  guideLink.addEventListener('click',downloadMemberGuide);
 }
 $('#toggleAuth').onclick=()=>setAuthMode(authMode==='login'?'signup':'login');
-const authForm=$('#authForm');
 if(authForm) authForm.onsubmit=async e=>{
  e.preventDefault();
+ if(authBusy)return;
+ if(!sb){$('#authMessage').textContent='No se ha podido conectar con Supabase. Recarga la página e inténtalo de nuevo.';return;}
  const form=e.currentTarget,button=$('#authSubmit');
- if(!sb){$('#authMessage').textContent='No se ha podido conectar con Supabase.';return;}
- const d=new FormData(form),email=String(d.get('email')||'').trim(),password=String(d.get('password')||'');
- button.disabled=true;$('#authMessage').textContent='Comprobando tus datos…';
+ const d=new FormData(form),email=String(d.get('email')||'').trim().toLowerCase(),password=String(d.get('password')||'');
+ if(!email||!password){$('#authMessage').textContent='Completa el correo y la contraseña.';return;}
+ authBusy=true;button.disabled=true;authResendButton.classList.add('hidden');
+ $('#authMessage').textContent=authMode==='login'?'Iniciando sesión…':'Creando tu cuenta…';
  try{
    let result;
    if(authMode==='login'){
      result=await sb.auth.signInWithPassword({email,password});
    }else{
-     const redirectUrl=new URL('index.html',location.href).href;
-     result=await sb.auth.signUp({email,password,options:{data:{name:String(d.get('name')||'').trim(),guide_consent:'true'},emailRedirectTo:redirectUrl}});
+     result=await sb.auth.signUp({email,password,options:{data:{name:String(d.get('name')||'').trim(),guide_consent:'true'},emailRedirectTo:PROV910_AUTH_REDIRECT}});
    }
    if(result.error) throw result.error;
    if(result.data.session){
      syncAuthUI(result.data.session);
-     $('#authMessage').textContent=authMode==='login'?'Has iniciado sesión correctamente. Ya puedes descargar tu guía.':'Tu cuenta está creada. Ya puedes descargar tu guía.';
+     $('#authMessage').textContent='Sesión iniciada correctamente. Ya puedes descargar tu guía.';
    }else if(authMode==='signup'){
-     $('#authMessage').textContent='Cuenta creada. Revisa tu correo y confirma la dirección para activar el acceso. Después vuelve a esta web e inicia sesión para descargar la guía.';
+     authResendButton.classList.remove('hidden');
+     $('#authMessage').textContent='Solicitud de registro recibida. Si ese correo ya tenía una cuenta, cambia a «Iniciar sesión». Si es un registro nuevo, confirma el correo que te hemos enviado. Si el enlace caducó, solicita uno nuevo aquí.';
    }else{
-     $('#authMessage').textContent='No se ha recibido una sesión. Comprueba tu correo y vuelve a intentarlo.';
+     $('#authMessage').textContent='No se ha iniciado sesión. Comprueba que has confirmado tu correo y que la contraseña es correcta.';
+     authResendButton.classList.remove('hidden');
    }
  }catch(err){
-   $('#authMessage').textContent=err.message||'No se ha podido completar la operación. Comprueba tus datos e inténtalo de nuevo.';
- }finally{button.disabled=false;}
+   const msg=String(err.message||'');
+   if(/email not confirmed/i.test(msg)||err.code==='email_not_confirmed'){
+     $('#authMessage').textContent='Tu correo todavía no está confirmado. Solicita un nuevo enlace de confirmación.';
+     authResendButton.classList.remove('hidden');
+   }else if(/invalid login credentials/i.test(msg)){
+     $('#authMessage').textContent='El correo o la contraseña no son correctos. Si todavía no has confirmado el correo, solicita un nuevo enlace.';
+     authResendButton.classList.remove('hidden');
+   }else if(/user already registered/i.test(msg)){
+     $('#authMessage').textContent='Ese correo ya tiene una cuenta. Cambia a «Iniciar sesión».';
+   }else{
+     $('#authMessage').textContent=msg||'No se ha podido completar la operación. Comprueba tus datos e inténtalo de nuevo.';
+   }
+ }finally{authBusy=false;button.disabled=false;}
 };
 $('#logoutBtn').onclick=async()=>{
  if(!sb)return;
@@ -133,7 +171,7 @@ $('#logoutBtn').onclick=async()=>{
  $('#authMessage').textContent='Has cerrado sesión.';
 };
 if(sb){
- sb.auth.getSession().then(({data,error})=>{if(!error)syncAuthUI(data.session);});
+ sb.auth.getSession().then(({data,error})=>{if(!error)syncAuthUI(data.session);}).catch(()=>{$('#authMessage').textContent='No se ha podido recuperar la sesión. Recarga la página.';});
  sb.auth.onAuthStateChange((_event,session)=>syncAuthUI(session));
 }
 const leadForm=$('#leadForm');
