@@ -77,7 +77,6 @@ async function downloadMemberGuide(event){
  try{
    const {data,error}=await sb.storage.from('prov910-guides').createSignedUrl('guia-prov910.pdf',300);
    if(error) throw error;
-   await sb.from('profiles').update({guide_accessed_at:new Date().toISOString()}).eq('id',currentAuthSession.user.id);
    location.href=data.signedUrl;
  }catch(error){
    $('#authMessage').textContent='Tu cuenta está activa, pero todavía falta cargar la guía en el almacenamiento privado de Supabase.';
