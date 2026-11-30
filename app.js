@@ -74,12 +74,29 @@ function syncAuthUI(session){
 }
 const authForm=$('#authForm');
 const authResendButton=document.createElement('button');
+let resendCooldownUntil=0;
 authResendButton.type='button';
 authResendButton.className='text-btn hidden';
 authResendButton.textContent='Reenviar correo de confirmación';
+function startResendCooldown(seconds=60){
+ resendCooldownUntil=Date.now()+seconds*1000;
+ authResendButton.disabled=true;
+ const tick=()=>{
+   const remaining=Math.ceil((resendCooldownUntil-Date.now())/1000);
+   if(remaining>0){
+     authResendButton.textContent='Reintentar en '+remaining+' s';
+     setTimeout(tick,1000);
+   }else{
+     authResendButton.disabled=false;
+     authResendButton.textContent='Reenviar correo de confirmación';
+   }
+ };
+ tick();
+}
 authResendButton.addEventListener('click',async()=>{
  if(!sb){$('#authMessage').textContent='No se ha podido conectar con Supabase.';return;}
- const email=String(new FormData(authForm).get('email')||'').trim();
+ if(Date.now()<resendCooldownUntil)return;
+ const email=String(new FormData(authForm).get('email')||'').trim().toLowerCase();
  if(!email){$('#authMessage').textContent='Escribe tu correo electrónico primero.';return;}
  authResendButton.disabled=true;
  $('#authMessage').textContent='Enviando un nuevo correo de confirmación…';
@@ -87,9 +104,18 @@ authResendButton.addEventListener('click',async()=>{
    const {error}=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:PROV910_AUTH_REDIRECT}});
    if(error) throw error;
    $('#authMessage').textContent='Si la cuenta necesita confirmación, recibirás un nuevo correo. Utiliza únicamente el enlace más reciente; los anteriores pueden dejar de funcionar.';
+   startResendCooldown(60);
  }catch(error){
-   $('#authMessage').textContent=error.message||'No se ha podido reenviar el correo. Espera un momento e inténtalo otra vez.';
- }finally{authResendButton.disabled=false;}
+   const msg=String(error.message||'');
+   const wait=Number(msg.match(/after (\\d+) seconds/i)?.[1]||60);
+   if(error.status===429||/security purposes|rate limit/i.test(msg)){
+     $('#authMessage').textContent='Supabase limita los reenvíos por seguridad. Espera '+wait+' segundos antes de volver a solicitarlo.';
+     startResendCooldown(wait);
+   }else{
+     authResendButton.disabled=false;
+     $('#authMessage').textContent=msg||'No se ha podido reenviar el correo. Espera un momento e inténtalo otra vez.';
+   }
+ }
 });
 authForm?.insertAdjacentElement('afterend',authResendButton);
 async function downloadMemberGuide(event){
