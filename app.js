@@ -58,6 +58,7 @@ function syncAuthUI(session){
  $('#guideAccess')?.classList.toggle('hidden',!signedIn);
  $('#logoutBtn')?.classList.toggle('hidden',!signedIn);
  $('#toggleAuth')?.classList.toggle('hidden',signedIn);
+ $('#authForm')?.classList.toggle('hidden',signedIn);
  if(signedIn){
    $('#authTitle').textContent='Tu cuenta';
    $('#authMessage').textContent='Sesión iniciada como '+(currentAuthSession.user.email||'');
@@ -75,11 +76,14 @@ async function downloadMemberGuide(event){
  const link=$('#guideAccess a');
  if(link){link.textContent='Preparando descarga…';link.setAttribute('aria-disabled','true');}
  try{
+   const {data:prepared,error:prepareError}=await sb.functions.invoke('ensure-prov910-guide',{body:{}});
+   if(prepareError||!prepared?.ready) throw prepareError||new Error(prepared?.error||'No se ha podido preparar la guía.');
    const {data,error}=await sb.storage.from('prov910-guides').createSignedUrl('guia-prov910.pdf',300);
    if(error) throw error;
+   await sb.from('profiles').update({guide_accessed_at:new Date().toISOString()}).eq('id',currentAuthSession.user.id);
    location.href=data.signedUrl;
  }catch(error){
-   $('#authMessage').textContent='Tu cuenta está activa, pero todavía falta cargar la guía en el almacenamiento privado de Supabase.';
+   $('#authMessage').textContent='No se ha podido preparar la descarga. '+(error.message||'Inténtalo de nuevo en unos minutos.');
  }finally{
    if(link){link.textContent='Descargar guía cristiana';link.removeAttribute('aria-disabled');}
  }
