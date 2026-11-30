@@ -44,33 +44,113 @@ function openCart(){$('#cartDrawer').classList.remove('hidden');$('#scrim').clas
 function showModal(id){const modal=$('#'+id);if(!modal)return;modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');}function hideModal(id){const modal=$('#'+id);if(!modal)return;modal.classList.add('hidden');modal.setAttribute('aria-hidden','true');}
 $('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');$('#accountBtn').onclick=()=>showModal('accountModal');$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
 if($('#contactForm'))$('#contactForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const subject=encodeURIComponent('Consulta desde la web PROV 9:10');const body=encodeURIComponent(`Nombre: ${d.get('name')}\nCorreo: ${d.get('email')}\n\n${d.get('message')}`);$('#contactMsg').textContent='Se abrirá tu aplicación de correo para enviar el mensaje.';location.href=`mailto:hola@prov910.com?subject=${subject}&body=${body}`;};
+let currentAuthSession = null;
+function setAuthMode(mode){
+ authMode=mode;
+ $('#authTitle').textContent=mode==='login'?'Iniciar sesión':'Crear cuenta';
+ $('#authSubmit').textContent=mode==='login'?'Iniciar sesión':'Crear cuenta';
+ $('#authNameWrap').classList.toggle('hidden',mode==='login');
+ $('#toggleAuth').textContent=mode==='login'?'¿No tienes cuenta? Crear cuenta':'¿Ya tienes cuenta? Iniciar sesión';
+}
+function syncAuthUI(session){
+ currentAuthSession=session||null;
+ const signedIn=Boolean(currentAuthSession);
+ $('#guideAccess')?.classList.toggle('hidden',!signedIn);
+ $('#logoutBtn')?.classList.toggle('hidden',!signedIn);
+ $('#toggleAuth')?.classList.toggle('hidden',signedIn);
+ if(signedIn){
+   $('#authTitle').textContent='Tu cuenta';
+   $('#authMessage').textContent='Sesión iniciada como '+(currentAuthSession.user.email||'');
+ }else{
+   setAuthMode('login');
+ }
+}
+async function downloadMemberGuide(event){
+ event?.preventDefault();
+ if(!sb||!currentAuthSession){
+   $('#authMessage').textContent='Inicia sesión para acceder a la guía.';
+   showModal('accountModal');
+   return;
+ }
+ const link=$('#guideAccess a');
+ if(link){link.textContent='Preparando descarga…';link.setAttribute('aria-disabled','true');}
+ try{
+   const {data,error}=await sb.storage.from('prov910-guides').createSignedUrl('guia-prov910.pdf',300);
+   if(error) throw error;
+   await sb.from('profiles').update({guide_accessed_at:new Date().toISOString()}).eq('id',currentAuthSession.user.id);
+   location.href=data.signedUrl;
+ }catch(error){
+   $('#authMessage').textContent='Tu cuenta está activa, pero todavía falta cargar la guía en el almacenamiento privado de Supabase.';
+ }finally{
+   if(link){link.textContent='Descargar guía cristiana';link.removeAttribute('aria-disabled');}
+ }
+}
+const guideLink=$('#guideAccess a');
+if(guideLink){
+ guideLink.removeAttribute('download');
+ guideLink.href='#';
+ guideLink.addEventListener('click',downloadMemberGuide);
+}
+$('#toggleAuth').onclick=()=>setAuthMode(authMode==='login'?'signup':'login');
+const authForm=$('#authForm');
+if(authForm) authForm.onsubmit=async e=>{
+ e.preventDefault();
+ const form=e.currentTarget,button=$('#authSubmit');
+ if(!sb){$('#authMessage').textContent='No se ha podido conectar con Supabase.';return;}
+ const d=new FormData(form),email=String(d.get('email')||'').trim(),password=String(d.get('password')||'');
+ button.disabled=true;$('#authMessage').textContent='Comprobando tus datos…';
+ try{
+   let result;
+   if(authMode==='login'){
+     result=await sb.auth.signInWithPassword({email,password});
+   }else{
+     const redirectUrl=new URL('index.html',location.href).href;
+     result=await sb.auth.signUp({email,password,options:{data:{name:String(d.get('name')||'').trim()},emailRedirectTo:redirectUrl}});
+   }
+   if(result.error) throw result.error;
+   if(result.data.session){
+     syncAuthUI(result.data.session);
+     $('#authMessage').textContent=authMode==='login'?'Has iniciado sesión correctamente. Ya puedes descargar tu guía.':'Tu cuenta está creada. Ya puedes descargar tu guía.';
+   }else if(authMode==='signup'){
+     $('#authMessage').textContent='Cuenta creada. Revisa tu correo y confirma la dirección para activar el acceso. Después vuelve a esta web e inicia sesión para descargar la guía.';
+   }else{
+     $('#authMessage').textContent='No se ha recibido una sesión. Comprueba tu correo y vuelve a intentarlo.';
+   }
+ }catch(err){
+   $('#authMessage').textContent=err.message||'No se ha podido completar la operación. Comprueba tus datos e inténtalo de nuevo.';
+ }finally{button.disabled=false;}
+};
+$('#logoutBtn').onclick=async()=>{
+ if(!sb)return;
+ const {error}=await sb.auth.signOut();
+ if(error){$('#authMessage').textContent=error.message;return;}
+ syncAuthUI(null);
+ $('#authMessage').textContent='Has cerrado sesión.';
+};
+if(sb){
+ sb.auth.getSession().then(({data,error})=>{if(!error)syncAuthUI(data.session);});
+ sb.auth.onAuthStateChange((_event,session)=>syncAuthUI(session));
+}
 const leadForm=$('#leadForm');
 if(leadForm) leadForm.addEventListener('submit',async e=>{
  e.preventDefault();
- const form=e.currentTarget, button=form.querySelector('button[type="submit"]'), result=$('#leadResult');
- if(!form.reportValidity()) return;
- const d=new FormData(form), name=String(d.get('name')||'').trim(), email=String(d.get('email')||'').trim();
- if(!name||!email){result.innerHTML='<div class="error">Completa tu nombre y correo electrónico.</div>';return;}
- button.disabled=true; button.textContent='Preparando tu guía…'; result.innerHTML='';
- try{
-   if(sb){
-     const {error}=await sb.from('leads').insert({name,email,consent:true});
-     if(error) throw error;
-     result.innerHTML='<div class="success">¡Gracias! Tu registro se ha guardado y ya puedes descargar la guía.</div>';
-   }else{
-     // Modo de demostración local: permite descargar la guía, pero no envía el correo a un servidor.
-     try{localStorage.setItem('prov910_lead_preview',JSON.stringify({name,email,consent:true,createdAt:new Date().toISOString()}));}catch(storageError){}
-     result.innerHTML='<div class="success">¡Gracias! Tu guía está lista. Nota: el registro queda guardado solo en este dispositivo; para recibir los correos en PROV 9:10 hay que conectar Supabase.</div>';
-   }
-   const link=document.createElement('a');link.className='btn btn-dark';link.style.marginTop='12px';link.href='assets/guia-prov910.pdf';link.download='Guia-PROV-9-10.pdf';link.textContent='Descargar mi guía PDF';result.appendChild(link);
-   form.reset();
- }catch(err){result.innerHTML=`<div class="error">No se ha podido guardar el registro. ${String(err.message||'Inténtalo de nuevo.')}</div>`;}
- finally{button.disabled=false;button.innerHTML='Recibir mi guía gratuita <span aria-hidden="true">→</span>';}
+ const form=e.currentTarget;
+ if(!form.reportValidity())return;
+ const d=new FormData(form),name=String(d.get('name')||'').trim(),email=String(d.get('email')||'').trim();
+ if(!name||!email)return;
+ if(currentAuthSession){
+   hideModal('leadModal');
+   showModal('accountModal');
+   $('#authMessage').textContent='Tu cuenta ya tiene acceso. Pulsa «Descargar guía cristiana».';
+   return;
+ }
+ setAuthMode('signup');
+ $('#authForm [name="name"]').value=name;
+ $('#authForm [name="email"]').value=email;
+ $('#authMessage').textContent='Solo falta crear tu contraseña. Después de confirmar tu correo podrás iniciar sesión y descargar la guía.';
+ hideModal('leadModal');
+ showModal('accountModal');
 });
-function setAuthMode(mode){authMode=mode;$('#authTitle').textContent=mode==='login'?'Iniciar sesión':'Crear cuenta';$('#authSubmit').textContent=mode==='login'?'Iniciar sesión':'Crear cuenta';$('#authNameWrap').classList.toggle('hidden',mode==='login');$('#toggleAuth').textContent=mode==='login'?'¿No tienes cuenta? Crear cuenta':'¿Ya tienes cuenta? Iniciar sesión';}
-$('#toggleAuth').onclick=()=>setAuthMode(authMode==='login'?'signup':'login');$('#authForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=$('#authSubmit');if(!sb){$('#authMessage').textContent='El acceso a cuentas todavía no está conectado. La ventana sigue disponible; configura Supabase siguiendo LEEME.';return;}const d=new FormData(form);button.disabled=true;$('#authMessage').textContent='Comprobando tus datos…';try{let result;if(authMode==='login')result=await sb.auth.signInWithPassword({email:d.get('email'),password:d.get('password')});else result=await sb.auth.signUp({email:d.get('email'),password:d.get('password'),options:{data:{name:d.get('name')}}});$('#authMessage').textContent=result.error?result.error.message:(authMode==='login'?'Sesión iniciada.':'Cuenta creada. Revisa tu correo para confirmar el registro.');if(!result.error&&authMode==='login'){ $('#guideAccess').classList.remove('hidden');$('#logoutBtn').classList.remove('hidden');}}catch(err){$('#authMessage').textContent='No se ha podido completar la operación. Comprueba tu conexión e inténtalo de nuevo.';}finally{button.disabled=false;}};
-$('#logoutBtn').onclick=async()=>{await sb?.auth.signOut();$('#guideAccess').classList.add('hidden');$('#logoutBtn').classList.add('hidden');$('#authMessage').textContent='Has cerrado sesión.';};
-if(sb){sb.auth.getSession().then(({data})=>{if(data.session){$('#guideAccess').classList.remove('hidden');$('#logoutBtn').classList.remove('hidden');}})}
 $('#checkoutBtn').onclick=async()=>{if(!cart.length){$('#checkoutNote').textContent='Añade algún producto antes de continuar.';return;}if(!sb){$('#checkoutNote').textContent='Pago no activado: configura Supabase y Stripe siguiendo LEEME. No se realizará ningún cobro.';return;}$('#checkoutNote').textContent='Conectando con el sistema de pago…';const {data:{session}}=await sb.auth.getSession();if(!session){$('#checkoutNote').textContent='Inicia sesión o crea una cuenta antes de pagar.';showModal('accountModal');return;}const {data,error}=await sb.functions.invoke('create-checkout',{body:{items:cart}});if(error||!data?.url){$('#checkoutNote').textContent='No se ha podido iniciar el pago. Revisa la configuración de Stripe.';return;}location.href=data.url;};
 function renderProductDetail(){
  const host=$('#productDetail'); if(!host) return;
