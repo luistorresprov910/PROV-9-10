@@ -107,7 +107,7 @@ authResendButton.addEventListener('click',async()=>{
    startResendCooldown(60);
  }catch(error){
    const msg=String(error.message||'');
-   const wait=Number(msg.match(/after (\\d+) seconds/i)?.[1]||60);
+   const wait=Number(msg.match(/after (\d+) seconds/i)?.[1]||60);
    if(error.status===429||/security purposes|rate limit/i.test(msg)){
      $('#authMessage').textContent='Supabase limita los reenvíos por seguridad. Espera '+wait+' segundos antes de volver a solicitarlo.';
      startResendCooldown(wait);
