@@ -137,6 +137,10 @@ if(leadForm) leadForm.addEventListener('submit',async e=>{
  if(!form.reportValidity())return;
  const d=new FormData(form),name=String(d.get('name')||'').trim(),email=String(d.get('email')||'').trim();
  if(!name||!email)return;
+ if(sb&&!currentAuthSession){
+   const {data}=await sb.auth.getSession();
+   currentAuthSession=data.session||null;
+ }
  if(currentAuthSession){
    hideModal('leadModal');
    showModal('accountModal');
