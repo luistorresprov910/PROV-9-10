@@ -50,6 +50,8 @@ function setAuthMode(mode){
  $('#authTitle').textContent=mode==='login'?'Iniciar sesión':'Crear cuenta';
  $('#authSubmit').textContent=mode==='login'?'Iniciar sesión':'Crear cuenta';
  $('#authNameWrap').classList.toggle('hidden',mode==='login');
+ $('#authConsentWrap').classList.toggle('hidden',mode==='login');
+ $('#authForm [name="guideConsent"]').required=mode==='signup';
  $('#toggleAuth').textContent=mode==='login'?'¿No tienes cuenta? Crear cuenta':'¿Ya tienes cuenta? Iniciar sesión';
 }
 function syncAuthUI(session){
@@ -78,7 +80,7 @@ async function downloadMemberGuide(event){
  try{
    const {data:prepared,error:prepareError}=await sb.functions.invoke('ensure-prov910-guide',{body:{}});
    if(prepareError||!prepared?.ready) throw prepareError||new Error(prepared?.error||'No se ha podido preparar la guía.');
-   const {data,error}=await sb.storage.from('prov910-guides').createSignedUrl('guia-prov910.pdf',300);
+   const {data,error}=await sb.storage.from('prov910-guides').createSignedUrl('guia-prov910.pdf',300,{download:true});
    if(error) throw error;
    await sb.from('profiles').update({guide_accessed_at:new Date().toISOString()}).eq('id',currentAuthSession.user.id);
    location.href=data.signedUrl;
@@ -108,7 +110,7 @@ if(authForm) authForm.onsubmit=async e=>{
      result=await sb.auth.signInWithPassword({email,password});
    }else{
      const redirectUrl=new URL('index.html',location.href).href;
-     result=await sb.auth.signUp({email,password,options:{data:{name:String(d.get('name')||'').trim()},emailRedirectTo:redirectUrl}});
+     result=await sb.auth.signUp({email,password,options:{data:{name:String(d.get('name')||'').trim(),guide_consent:'true'},emailRedirectTo:redirectUrl}});
    }
    if(result.error) throw result.error;
    if(result.data.session){
@@ -152,6 +154,7 @@ if(leadForm) leadForm.addEventListener('submit',async e=>{
    return;
  }
  setAuthMode('signup');
+ $('#authForm [name="guideConsent"]').checked=true;
  $('#authForm [name="name"]').value=name;
  $('#authForm [name="email"]').value=email;
  $('#authMessage').textContent='Solo falta crear tu contraseña. Después de confirmar tu correo podrás iniciar sesión y descargar la guía.';
