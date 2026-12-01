@@ -348,3 +348,13 @@ body.modal-open{position:fixed!important;width:100%!important}
  .modal{padding:10px!important;align-items:center!important}
  .modal>.modal-card,.modal>.modal-card.lead-card{max-height:calc(100dvh - 20px)!important;padding:25px 19px!important}
 }
+
+
+/* Confirmación de cuenta mediante código OTP */
+.auth-otp-form{padding:18px 0 4px}
+.auth-otp-form .otp-intro{font-size:13px;color:#6f6a62;line-height:1.7;margin:12px 0 4px}
+.auth-otp-form .otp-email{font-size:14px;font-weight:700;overflow-wrap:anywhere;margin:0 0 22px;color:#171614}
+.auth-otp-form label{display:block;font-size:11px;letter-spacing:.04em}
+.auth-otp-form input[name="token"]{text-align:center;letter-spacing:.24em;font-size:23px;font-weight:600;padding:16px;background:#faf9f6}
+.auth-otp-form .btn{width:100%;margin-top:12px}
+.auth-otp-form #authResendButton{display:block;margin:14px auto 0}
