@@ -45,6 +45,10 @@ function showModal(id){const modal=$('#'+id);if(!modal)return;modal.classList.re
 $('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');$('#accountBtn').onclick=()=>showModal('accountModal');$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
 if($('#contactForm'))$('#contactForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const subject=encodeURIComponent('Consulta desde la web PROV 9:10');const body=encodeURIComponent(`Nombre: ${d.get('name')}\nCorreo: ${d.get('email')}\n\n${d.get('message')}`);$('#contactMsg').textContent='Se abrirá tu aplicación de correo para enviar el mensaje.';location.href=`mailto:hola@prov910.com?subject=${subject}&body=${body}`;};
 const PROV910_AUTH_REDIRECT = 'https://luistorresprov910.github.io/PROV-9-10/index.html';
+const KLAVIYO_PUBLIC_KEY = 'VEYywA';
+const KLAVIYO_EMAIL_LIST_ID = 'WQw9pU';
+const KLAVIYO_REVISION = '2026-10-15';
+let passwordRecoveryMode = false;
 let currentAuthSession = null;
 let authBusy = false;
 function setAuthMode(mode){
@@ -56,6 +60,7 @@ function setAuthMode(mode){
  $('#authForm [name="name"]').required=mode==='signup';
  $('#authForm [name="guideConsent"]').required=mode==='signup';
  $('#toggleAuth').textContent=mode==='login'?'¿No tienes cuenta? Crear cuenta':'¿Ya tienes cuenta? Iniciar sesión';
+ $('#forgotPasswordBtn')?.classList.toggle('hidden',mode!=='login'||passwordRecoveryMode);
  if(authResendButton) authResendButton.classList.add('hidden');
 }
 function syncAuthUI(session){
@@ -73,6 +78,20 @@ function syncAuthUI(session){
  }
 }
 const authForm=$('#authForm');
+const forgotPasswordButton=$('#forgotPasswordBtn');
+forgotPasswordButton?.addEventListener('click',async()=>{
+ const email=String(new FormData(authForm).get('email')||'').trim().toLowerCase();
+ if(!email){$('#authMessage').textContent='Escribe tu correo para enviarte el enlace de recuperación.';authForm.querySelector('[name="email"]').focus();return;}
+ if(!sb){$('#authMessage').textContent='No se ha podido conectar con Supabase.';return;}
+ forgotPasswordButton.disabled=true;
+ $('#authMessage').textContent='Enviando enlace para restablecer la contraseña…';
+ try{
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:PROV910_AUTH_REDIRECT});
+  if(error)throw error;
+  $('#authMessage').textContent='Si el correo está registrado, recibirás un enlace para crear una nueva contraseña.';
+ }catch(error){$('#authMessage').textContent=error.message||'No se ha podido enviar el enlace.';}
+ finally{forgotPasswordButton.disabled=false;}
+});
 const authResendButton=document.createElement('button');
 let resendCooldownUntil=0;
 authResendButton.type='button';
@@ -158,10 +177,22 @@ if(authForm) authForm.onsubmit=async e=>{
  $('#authMessage').textContent=authMode==='login'?'Iniciando sesión…':'Creando tu cuenta…';
  try{
    let result;
-   if(authMode==='login'){
+   if(passwordRecoveryMode){
+     result=await sb.auth.updateUser({password});
+     if(result.error)throw result.error;
+     passwordRecoveryMode=false;
+     $('#authMessage').textContent='Contraseña actualizada correctamente. Ya puedes iniciar sesión.';
+     syncAuthUI(result.data.user?{user:result.data.user}:currentAuthSession);
+     return;
+   }else if(authMode==='login'){
      result=await sb.auth.signInWithPassword({email,password});
    }else{
-     result=await sb.auth.signUp({email,password,options:{data:{name:String(d.get('name')||'').trim(),guide_consent:'true'},emailRedirectTo:PROV910_AUTH_REDIRECT}});
+     result=await sb.auth.signUp({email,password,options:{data:{
+       name:String(d.get('name')||'').trim(),
+       guide_consent:'true',
+       marketing_consent:d.get('marketingConsent')?'true':'false'
+     },emailRedirectTo:PROV910_AUTH_REDIRECT}});
+     if(result.data?.user) await trackKlaviyoSignup(result.data.user);
    }
    if(result.error) throw result.error;
    if(result.data.session){
@@ -196,9 +227,79 @@ $('#logoutBtn').onclick=async()=>{
  syncAuthUI(null);
  $('#authMessage').textContent='Has cerrado sesión.';
 };
+async function klaviyoRequest(path,body){
+ const response=await fetch('https://a.klaviyo.com/client/'+path+'?company_id='+encodeURIComponent(KLAVIYO_PUBLIC_KEY),{
+  method:'POST',
+  headers:{'accept':'application/vnd.api+json','content-type':'application/vnd.api+json','revision':KLAVIYO_REVISION},
+  body:JSON.stringify(body)
+ });
+ if(!response.ok)throw new Error('Klaviyo '+response.status+': '+(await response.text()).slice(0,240));
+ return response;
+}
+async function trackKlaviyoSignup(user){
+ if(!user?.email)return;
+ try{
+  await klaviyoRequest('events',{
+   data:{type:'event',attributes:{
+    properties:{source:'PROV 9:10 website',event_type:'customer_account_created'},
+    metric:{data:{type:'metric',attributes:{name:'Account Created'}}},
+    profile:{data:{type:'profile',attributes:{
+     email:user.email,
+     external_id:user.id,
+     first_name:String(user.user_metadata?.name||'').trim(),
+     locale:'es-ES'
+    }}}
+   }}
+  });
+ }catch(error){console.warn('Klaviyo account-created event was not tracked:',error);}
+}
+async function syncKlaviyoProfile(session){
+ const user=session?.user;
+ if(!user?.email)return;
+ try{
+  await klaviyoRequest('profiles',{
+   data:{type:'profile',attributes:{
+    email:user.email,
+    external_id:user.id,
+    first_name:String(user.user_metadata?.name||'').trim(),
+    locale:'es-ES',
+    properties:{account_source:'PROV 9:10 website'}
+   }}
+  });
+  if(user.user_metadata?.marketing_consent==='true'){
+   const key='prov910_klaviyo_optin_'+user.id;
+   if(!localStorage.getItem(key)){
+    await klaviyoRequest('subscriptions',{
+     data:{type:'subscription',attributes:{
+      custom_source:'Registro web PROV 9:10',
+      profile:{data:{type:'profile',attributes:{
+       email:user.email,
+       external_id:user.id,
+       first_name:String(user.user_metadata?.name||'').trim(),
+       subscriptions:{email:{marketing:{consent:'SUBSCRIBED'}}}
+      }}}
+     },relationships:{list:{data:{type:'list',id:KLAVIYO_EMAIL_LIST_ID}}}}
+    });
+    localStorage.setItem(key,'1');
+   }
+  }
+ }catch(error){console.warn('Klaviyo profile sync was not completed:',error);}
+}
 if(sb){
- sb.auth.getSession().then(({data,error})=>{if(!error)syncAuthUI(data.session);}).catch(()=>{$('#authMessage').textContent='No se ha podido recuperar la sesión. Recarga la página.';});
- sb.auth.onAuthStateChange((_event,session)=>syncAuthUI(session));
+ sb.auth.getSession().then(({data,error})=>{if(!error){syncAuthUI(data.session);if(data.session)syncKlaviyoProfile(data.session);}}).catch(()=>{$('#authMessage').textContent='No se ha podido recuperar la sesión. Recarga la página.';});
+ sb.auth.onAuthStateChange((event,session)=>{
+  syncAuthUI(session);
+  if(session&&(event==='SIGNED_IN'||event==='INITIAL_SESSION'))syncKlaviyoProfile(session);
+  if(event==='PASSWORD_RECOVERY'){
+   passwordRecoveryMode=true;
+   setAuthMode('login');
+   $('#authTitle').textContent='Nueva contraseña';
+   $('#authSubmit').textContent='Guardar nueva contraseña';
+   $('#forgotPasswordBtn')?.classList.add('hidden');
+   $('#authMessage').textContent='Escribe tu nueva contraseña para completar el cambio.';
+   showModal('accountModal');
+  }
+ });
 }
 const leadForm=$('#leadForm');
 if(leadForm) leadForm.addEventListener('submit',async e=>{
@@ -290,13 +391,13 @@ async function initReviews(){
  if(form)form.addEventListener('submit',async e=>{
   e.preventDefault();if(!form.reportValidity())return;
   const button=form.querySelector('button[type="submit"]');const d=new FormData(form);
-  const payload={display_name:String(d.get('display_name')||'').trim(),rating:Number(d.get('rating')),title:String(d.get('title')||'').trim(),body:String(d.get('body')||'').trim(),product_id:productId||String(d.get('product_id')||'').trim()||null,status:'approved'};
+  const payload={display_name:String(d.get('display_name')||'').trim(),rating:Number(d.get('rating')),title:String(d.get('title')||'').trim(),body:String(d.get('body')||'').trim(),product_id:productId||String(d.get('product_id')||'').trim()||null,status:'pending'};
   if(payload.display_name.length<2||payload.body.length<10||payload.title.length<2||payload.rating<1||payload.rating>5){message.textContent='Revisa los campos. La opinión debe tener un título y al menos 10 caracteres.';return;}
   button.disabled=true;button.textContent='GUARDANDO…';message.textContent='Enviando tu reseña…';
   try{
    const response=await fetch(apiUrl,{method:'POST',headers:{...headers,Prefer:'return=minimal'},body:JSON.stringify(payload)});
    if(!response.ok){const detail=await response.text();throw new Error(`Supabase (${response.status}): ${detail.slice(0,260)}`);}
-   form.reset();message.textContent='¡Gracias! Tu reseña se ha publicado y ya puede verla todo el mundo.';
+   form.reset();message.textContent='¡Gracias! Tu reseña se ha enviado y aparecerá cuando el equipo la haya revisado.';
    await load();
   }catch(err){console.error('PROV 9:10 review submit error:',err);message.textContent='No se ha podido enviar la reseña. '+err.message;}
   finally{button.disabled=false;button.textContent='ENVIAR RESEÑA →';}
