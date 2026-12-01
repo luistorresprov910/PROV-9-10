@@ -58,7 +58,7 @@ function hideModal(id){
  if(!document.querySelector('.modal:not(.hidden)'))document.body.classList.remove('modal-open');
  modal.__previousFocus?.focus?.({preventScroll:true});
 }
-$('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');$('#accountBtn').onclick=()=>{if(currentAuthSession){$('#authTitle').textContent='Mi perfil';$('#authForm')?.classList.add('hidden');$('#authMessage')?.classList.add('hidden');$('#toggleAuth')?.classList.add('hidden');$('#forgotPasswordBtn')?.classList.add('hidden');$('#accountProfile')?.classList.remove('hidden');loadAccountProfile(currentAuthSession);}else{showModal('accountModal');}};$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
+$('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');$('#accountBtn').onclick=()=>{if(currentAuthSession){showModal('accountModal');$('#authTitle').textContent='Mi perfil';$('#authForm')?.classList.add('hidden');$('#authMessage')?.classList.add('hidden');$('#toggleAuth')?.classList.add('hidden');$('#forgotPasswordBtn')?.classList.add('hidden');$('#accountProfile')?.classList.remove('hidden');loadAccountProfile(currentAuthSession);}else{showModal('accountModal');}};$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
 if($('#contactForm'))$('#contactForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const subject=encodeURIComponent('Consulta desde la web PROV 9:10');const body=encodeURIComponent(`Nombre: ${d.get('name')}\nCorreo: ${d.get('email')}\n\n${d.get('message')}`);$('#contactMsg').textContent='Se abrirá tu aplicación de correo para enviar el mensaje.';location.href=`mailto:hola@prov910.com?subject=${subject}&body=${body}`;};
 const PROV910_AUTH_REDIRECT = 'https://luistorresprov910.github.io/PROV-9-10/index.html';
 const KLAVIYO_PUBLIC_KEY = 'VEYywA';
@@ -94,6 +94,7 @@ function syncAuthUI(session){
  $('#toggleAuth')?.classList.toggle('hidden',signedIn);
  $('#forgotPasswordBtn')?.classList.toggle('hidden',signedIn||authMode!=='login');
  $('#authForm')?.classList.toggle('hidden',signedIn);
+ $('#authMessage')?.classList.toggle('hidden',signedIn);
  $('#authOtpForm')?.classList.add('hidden');
  $('#authResendButton')?.classList.add('hidden');
  if(signedIn){
