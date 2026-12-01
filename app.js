@@ -41,12 +41,17 @@ function saveCart(){localStorage.setItem('prov910_cart',JSON.stringify(cart));re
 function addToCart(id){const size=$('#size-'+id)?.value;if(!size){alert('Selecciona una talla antes de añadir el anillo.');return;}const p=products.find(x=>x.id===id);const variant=p?.finishes?$('#finish-'+id)?.value:'';if(p?.finishes&&!variant){alert('Selecciona un acabado antes de añadir el anillo.');return;}const item=cart.find(x=>x.id===id&&x.size===size&&(x.variant||'')===variant);if(item)item.qty++;else cart.push({id,size,variant,qty:1});saveCart();openCart();}
 function renderCart(){const count=cart.reduce((a,x)=>a+x.qty,0);$('#cartCount').textContent=count;const host=$('#cartItems');if(!host)return;if(!cart.length){host.innerHTML='<p class="empty">Tu cesta está vacía.</p>';}else{host.innerHTML=cart.map((x,i)=>{const p=products.find(y=>y.id===x.id);if(!p)return '';return `<div class="cart-line"><img src="${p.image}" alt=""><div><strong>${p.name}</strong><small>Talla ${x.size}${x.variant?` · Acabado ${x.variant}`:''} · Cantidad ${x.qty}</small><small>${euro(p.price*x.qty)}</small></div><button class="remove" data-remove="${i}">Quitar</button></div>`}).join('');host.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{cart.splice(+b.dataset.remove,1);saveCart();});}$('#cartTotal').textContent=euro(cart.reduce((a,x)=>a+(products.find(p=>p.id===x.id)?.price||0)*x.qty,0));}
 function openCart(){$('#cartDrawer').classList.remove('hidden');$('#scrim').classList.remove('hidden');}function closeCart(){$('#cartDrawer').classList.add('hidden');$('#scrim').classList.add('hidden');}
+let provModalScrollY=0;
 function showModal(id){
  const modal=$('#'+id);if(!modal)return;
  modal.__previousFocus=document.activeElement;
+ if(!document.body.classList.contains('modal-open')){
+  provModalScrollY=window.scrollY||window.pageYOffset||0;
+  document.body.style.top='-'+provModalScrollY+'px';
+  document.body.classList.add('modal-open');
+ }
  modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');
  modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
- document.body.classList.add('modal-open');
  requestAnimationFrame(()=>{
   const target=modal.querySelector('input:not([type="hidden"]):not([readonly]),button:not([data-close]),a[href],select,textarea');
   target?.focus({preventScroll:true});
@@ -55,7 +60,11 @@ function showModal(id){
 function hideModal(id){
  const modal=$('#'+id);if(!modal)return;
  modal.classList.add('hidden');modal.setAttribute('aria-hidden','true');
- if(!document.querySelector('.modal:not(.hidden)'))document.body.classList.remove('modal-open');
+ if(!document.querySelector('.modal:not(.hidden)')){
+  document.body.classList.remove('modal-open');
+  document.body.style.top='';
+  window.scrollTo(0,provModalScrollY);
+ }
  modal.__previousFocus?.focus?.({preventScroll:true});
 }
 $('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');$('#accountBtn').onclick=()=>showModal('accountModal');$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
