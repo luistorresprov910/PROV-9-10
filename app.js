@@ -246,7 +246,9 @@ async function trackKlaviyoSignup(user){
  try{
   await klaviyoRequest('events',{
    data:{type:'event',attributes:{
-    properties:{source:'PROV 9:10 website',event_type:'customer_account_created'},
+    properties:{source:'PROV 9:10 website',event_type:'customer_account_created'}
+   },
+   relationships:{
     metric:{data:{type:'metric',attributes:{name:'Account Created'}}},
     profile:{data:{type:'profile',attributes:{
      email:user.email,
@@ -254,6 +256,7 @@ async function trackKlaviyoSignup(user){
      first_name:String(user.user_metadata?.name||'').trim(),
      locale:'es-ES'
     }}}
+   }
    }}
   });
  }catch(error){console.warn('Klaviyo account-created event was not tracked:',error);}
