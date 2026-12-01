@@ -58,7 +58,7 @@ function setAuthMode(mode){
  $('#authNameWrap').classList.toggle('hidden',mode==='login');
  $('#authConsentWrap').classList.toggle('hidden',mode==='login');
  $('#authForm [name="name"]').required=mode==='signup';
- $('#authForm [name="guideConsent"]').required=mode==='signup';
+ $('#authForm [name="guideConsent"]').required=false;
  $('#toggleAuth').textContent=mode==='login'?'¿No tienes cuenta? Crear cuenta':'¿Ya tienes cuenta? Iniciar sesión';
  $('#forgotPasswordBtn')?.classList.toggle('hidden',mode!=='login'||passwordRecoveryMode);
  if(authResendButton) authResendButton.classList.add('hidden');
@@ -189,7 +189,7 @@ if(authForm) authForm.onsubmit=async e=>{
    }else{
      result=await sb.auth.signUp({email,password,options:{data:{
        name:String(d.get('name')||'').trim(),
-       guide_consent:'true',
+       guide_consent:d.get('guideConsent')?'true':'false',
        marketing_consent:d.get('marketingConsent')?'true':'false'
      },emailRedirectTo:PROV910_AUTH_REDIRECT}});
      if(result.data?.user) await trackKlaviyoSignup(result.data.user);
@@ -266,7 +266,8 @@ async function syncKlaviyoProfile(session){
     properties:{account_source:'PROV 9:10 website'}
    }}
   });
-  if(user.user_metadata?.marketing_consent==='true'){
+  const {data:profile}=await sb.from('profiles').select('marketing_consent_at').eq('id',user.id).maybeSingle();
+  if(profile?.marketing_consent_at){
    const key='prov910_klaviyo_optin_'+user.id;
    if(!localStorage.getItem(key)){
     await klaviyoRequest('subscriptions',{
@@ -292,7 +293,11 @@ if(sb){
   if(session&&(event==='SIGNED_IN'||event==='INITIAL_SESSION'))syncKlaviyoProfile(session);
   if(event==='PASSWORD_RECOVERY'){
    passwordRecoveryMode=true;
+   syncAuthUI(null);
    setAuthMode('login');
+   $('#authForm')?.classList.remove('hidden');
+   $('#toggleAuth')?.classList.add('hidden');
+   $('#logoutBtn')?.classList.add('hidden');
    $('#authTitle').textContent='Nueva contraseña';
    $('#authSubmit').textContent='Guardar nueva contraseña';
    $('#forgotPasswordBtn')?.classList.add('hidden');
