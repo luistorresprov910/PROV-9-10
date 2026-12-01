@@ -267,7 +267,6 @@ async function syncKlaviyoProfile(session){
  const user=session?.user;
  if(!user?.email)return;
  try{
-  await trackKlaviyoSignup(user);
   await klaviyoRequest('profiles',{
    data:{type:'profile',attributes:{
     email:user.email,
@@ -279,6 +278,9 @@ async function syncKlaviyoProfile(session){
   });
   const {data:profile}=await sb.from('profiles').select('marketing_consent_at').eq('id',user.id).maybeSingle();
   if(profile?.marketing_consent_at){
+   const createdAt=Date.parse(user.created_at||'');
+   const accountCreatedRecently=Number.isFinite(createdAt)&&Date.now()>=createdAt&&Date.now()-createdAt<48*60*60*1000;
+   if(accountCreatedRecently) await trackKlaviyoSignup(user);
    const key='prov910_klaviyo_optin_'+user.id;
    if(!localStorage.getItem(key)){
     await klaviyoRequest('subscriptions',{
