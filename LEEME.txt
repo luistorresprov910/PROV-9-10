@@ -163,3 +163,4 @@ REVISIÓN TÉCNICA — 01/12/2026
 - Verificado en la base activa: el trigger auth.users -> private.handle_new_prov910_user existe; RLS está activado en profiles y reviews; policies de profiles limitan lectura/actualización al propio usuario; policies de reviews mantienen moderación pendiente.
 - Verificado que hay 2 perfiles y 4 reseñas en la base activa.
 - Pendiente de prueba end-to-end con un correo real, configuración de Redirect URLs en Supabase y flujo de bienvenida en Klaviyo.
+- El evento de bienvenida de Klaviyo solo se emite para cuentas creadas recientemente que hayan aceptado expresamente el marketing; los perfiles de otros clientes se sincronizan sin activar el envío promocional.
