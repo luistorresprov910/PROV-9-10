@@ -324,6 +324,8 @@ async function downloadMemberGuide(event){
    if(link){link.textContent='Descargar guía cristiana';link.removeAttribute('aria-disabled');}
  }
 }
+const profileGuideLink=$('#profileGuideLink');
+if(profileGuideLink)profileGuideLink.addEventListener('click',downloadMemberGuide);
 const guideLink=$('#guideAccess a');
 if(guideLink){
  guideLink.removeAttribute('download');
