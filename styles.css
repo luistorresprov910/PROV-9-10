@@ -358,3 +358,29 @@ body.modal-open{position:fixed!important;width:100%!important}
 .auth-otp-form input[name="token"]{text-align:center;letter-spacing:.24em;font-size:23px;font-weight:600;padding:16px;background:#faf9f6}
 .auth-otp-form .btn{width:100%;margin-top:12px}
 .auth-otp-form #authResendButton{display:block;margin:14px auto 0}
+
+
+/* PROV 9:10 — cuenta de cliente, panel editorial premium */
+.account-modal-card{width:min(100%,620px)!important;padding:34px clamp(22px,5vw,48px)!important}
+.account-brand{width:92px;height:68px;margin:0 auto 12px}
+.account-brand img{width:100%;height:100%;object-fit:contain}
+.account-modal-card>.eyebrow,.account-modal-card>#authTitle{text-align:center}
+.account-modal-card>#authTitle{margin-bottom:24px}
+.account-modal-card #authForm{max-width:440px;margin:0 auto}
+.account-modal-card #authMessage{text-align:center;min-height:16px}
+.account-modal-card>#toggleAuth,.account-modal-card>#forgotPasswordBtn{display:block;margin:12px auto;text-align:center}
+.account-welcome{padding:24px 0 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:14px 0 22px}
+.account-welcome .eyebrow{margin-bottom:9px}
+.account-welcome h3{font:500 clamp(26px,4vw,36px)/1.2 var(--serif);margin:0 0 8px}
+.account-welcome>p:last-child{font-size:12px;color:#77736c;margin:0}
+.account-data-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;border-bottom:1px solid var(--line)}
+.account-data-grid>div{padding:15px 0;border-bottom:1px solid var(--line);min-width:0}
+.account-data-grid span{display:block;font-size:8px;letter-spacing:.15em;color:#898277;margin-bottom:7px}
+.account-data-grid strong{display:block;font-size:12px;line-height:1.55;font-weight:600;overflow-wrap:anywhere}
+.account-data-grid .account-data-wide{grid-column:1/-1}
+.profile-edit-form{margin-top:24px!important;padding-top:20px;border-top:1px solid var(--line)}
+.profile-edit-form .eyebrow{margin-bottom:14px}
+.profile-edit-form .btn{width:100%;margin-top:5px}
+.account-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+.account-actions .text-btn{margin:0}
+@media(max-width:560px){.account-modal-card{padding:26px 19px!important}.account-data-grid{grid-template-columns:1fr;gap:0}.account-data-grid .account-data-wide{grid-column:auto}.account-welcome{padding:18px 0}.account-actions{align-items:flex-start;flex-direction:column}}
