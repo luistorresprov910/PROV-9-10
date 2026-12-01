@@ -72,6 +72,7 @@ function syncAuthUI(session){
  $('#guideAccess')?.classList.toggle('hidden',!signedIn);
  $('#logoutBtn')?.classList.toggle('hidden',!signedIn);
  $('#toggleAuth')?.classList.toggle('hidden',signedIn);
+ $('#forgotPasswordBtn')?.classList.toggle('hidden',signedIn||authMode!=='login');
  $('#authForm')?.classList.toggle('hidden',signedIn);
  if(signedIn){
    $('#authTitle').textContent='Tu cuenta';
@@ -185,7 +186,7 @@ if(authForm) authForm.onsubmit=async e=>{
      if(result.error)throw result.error;
      passwordRecoveryMode=false;
      $('#authMessage').textContent='Contraseña actualizada correctamente. Ya puedes iniciar sesión.';
-     syncAuthUI(result.data.user?{user:result.data.user}:currentAuthSession);
+     syncAuthUI(currentAuthSession);
      return;
    }else if(authMode==='login'){
      result=await sb.auth.signInWithPassword({email,password});
