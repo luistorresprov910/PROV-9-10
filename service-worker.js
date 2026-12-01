@@ -1,4 +1,4 @@
-const CACHE = 'prov910-safe-v39';
+const CACHE = 'prov910-safe-v40';
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());
 });
