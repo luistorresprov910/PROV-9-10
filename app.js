@@ -41,7 +41,23 @@ function saveCart(){localStorage.setItem('prov910_cart',JSON.stringify(cart));re
 function addToCart(id){const size=$('#size-'+id)?.value;if(!size){alert('Selecciona una talla antes de añadir el anillo.');return;}const p=products.find(x=>x.id===id);const variant=p?.finishes?$('#finish-'+id)?.value:'';if(p?.finishes&&!variant){alert('Selecciona un acabado antes de añadir el anillo.');return;}const item=cart.find(x=>x.id===id&&x.size===size&&(x.variant||'')===variant);if(item)item.qty++;else cart.push({id,size,variant,qty:1});saveCart();openCart();}
 function renderCart(){const count=cart.reduce((a,x)=>a+x.qty,0);$('#cartCount').textContent=count;const host=$('#cartItems');if(!host)return;if(!cart.length){host.innerHTML='<p class="empty">Tu cesta está vacía.</p>';}else{host.innerHTML=cart.map((x,i)=>{const p=products.find(y=>y.id===x.id);if(!p)return '';return `<div class="cart-line"><img src="${p.image}" alt=""><div><strong>${p.name}</strong><small>Talla ${x.size}${x.variant?` · Acabado ${x.variant}`:''} · Cantidad ${x.qty}</small><small>${euro(p.price*x.qty)}</small></div><button class="remove" data-remove="${i}">Quitar</button></div>`}).join('');host.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{cart.splice(+b.dataset.remove,1);saveCart();});}$('#cartTotal').textContent=euro(cart.reduce((a,x)=>a+(products.find(p=>p.id===x.id)?.price||0)*x.qty,0));}
 function openCart(){$('#cartDrawer').classList.remove('hidden');$('#scrim').classList.remove('hidden');}function closeCart(){$('#cartDrawer').classList.add('hidden');$('#scrim').classList.add('hidden');}
-function showModal(id){const modal=$('#'+id);if(!modal)return;modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');}function hideModal(id){const modal=$('#'+id);if(!modal)return;modal.classList.add('hidden');modal.setAttribute('aria-hidden','true');}
+function showModal(id){
+ const modal=$('#'+id);if(!modal)return;
+ modal.__previousFocus=document.activeElement;
+ modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');
+ modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
+ document.body.classList.add('modal-open');
+ requestAnimationFrame(()=>{
+  const target=modal.querySelector('input:not([type="hidden"]):not([readonly]),button:not([data-close]),a[href],select,textarea');
+  target?.focus({preventScroll:true});
+ });
+}
+function hideModal(id){
+ const modal=$('#'+id);if(!modal)return;
+ modal.classList.add('hidden');modal.setAttribute('aria-hidden','true');
+ if(!document.querySelector('.modal:not(.hidden)'))document.body.classList.remove('modal-open');
+ modal.__previousFocus?.focus?.({preventScroll:true});
+}
 $('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');$('#accountBtn').onclick=()=>showModal('accountModal');$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
 if($('#contactForm'))$('#contactForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const subject=encodeURIComponent('Consulta desde la web PROV 9:10');const body=encodeURIComponent(`Nombre: ${d.get('name')}\nCorreo: ${d.get('email')}\n\n${d.get('message')}`);$('#contactMsg').textContent='Se abrirá tu aplicación de correo para enviar el mensaje.';location.href=`mailto:hola@prov910.com?subject=${subject}&body=${body}`;};
 const PROV910_AUTH_REDIRECT = 'https://luistorresprov910.github.io/PROV-9-10/index.html';
@@ -53,6 +69,7 @@ let currentAuthSession = null;
 let authBusy = false;
 function setAuthMode(mode){
  authMode=mode;
+ if(authPasswordInput)authPasswordInput.autocomplete=mode==='signup'?'new-password':'current-password';
  $('#authTitle').textContent=mode==='login'?'Iniciar sesión':'Crear cuenta';
  $('#authSubmit').textContent=mode==='login'?'Iniciar sesión':'Crear cuenta';
  $('#authNameWrap').classList.toggle('hidden',mode==='login');
@@ -82,6 +99,26 @@ function syncAuthUI(session){
  }
 }
 const authForm=$('#authForm');
+// Acceso más cómodo: autocompletado correcto y opción para ver la contraseña.
+const authEmailInput=authForm?.querySelector('[name="email"]');
+const authPasswordInput=authForm?.querySelector('[name="password"]');
+if(authEmailInput){authEmailInput.autocomplete='username';authEmailInput.inputMode='email';authEmailInput.autocapitalize='none';authEmailInput.spellcheck=false;}
+if(authPasswordInput){
+ authPasswordInput.autocomplete='current-password';
+ const passwordLabel=authPasswordInput.closest('label');
+ if(passwordLabel&&!authForm.querySelector('.password-toggle')){
+  const toggle=document.createElement('button');
+  toggle.type='button';toggle.className='text-btn password-toggle';toggle.textContent='Mostrar contraseña';
+  toggle.setAttribute('aria-pressed','false');
+  toggle.addEventListener('click',()=>{
+   const visible=authPasswordInput.type==='password';
+   authPasswordInput.type=visible?'text':'password';
+   toggle.textContent=visible?'Ocultar contraseña':'Mostrar contraseña';
+   toggle.setAttribute('aria-pressed',String(visible));
+  });
+  passwordLabel.insertAdjacentElement('afterend',toggle);
+ }
+}
 const forgotPasswordButton=$('#forgotPasswordBtn');
 forgotPasswordButton?.addEventListener('click',async()=>{
  const email=String(new FormData(authForm).get('email')||'').trim().toLowerCase();
@@ -430,6 +467,20 @@ async function initReviews(){
 $('#year').textContent=new Date().getFullYear();renderProducts();renderProductDetail();renderCart();initReviews();if($('#productSearch'))$('#productSearch').addEventListener('input',renderProducts);if($('#clearProductSearch'))$('#clearProductSearch').onclick=()=>{$('#productSearch').value='';renderProducts();$('#productSearch').focus();};
 // Lead magnet: automatic first-visit popup, shown within the first five seconds.
 try{if(!sessionStorage.getItem('prov910_lead_seen')){setTimeout(()=>{if(!sessionStorage.getItem('prov910_lead_seen')){showModal('leadModal');sessionStorage.setItem('prov910_lead_seen','1');}},2200);}}catch(e){setTimeout(()=>showModal('leadModal'),2200);}
+// Los modales permanecen centrados y bloquean el fondo hasta cerrarse.
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){
+  const opened=[...document.querySelectorAll('.modal:not(.hidden)')];
+  const top=opened[opened.length-1];
+  if(top&&!passwordRecoveryMode)hideModal(top.id);
+ }
+});
+document.querySelectorAll('.modal').forEach(modal=>{
+ modal.addEventListener('click',event=>{
+  // El clic en el fondo no cierra el diálogo accidentalmente.
+  if(event.target===modal)event.preventDefault();
+ });
+});
 // Mark the popup as seen when the visitor closes it manually.
 document.querySelectorAll('[data-close="leadModal"]').forEach(b=>b.addEventListener('click',()=>{try{sessionStorage.setItem('prov910_lead_seen','1')}catch(e){}}));
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('./service-worker.js').then(()=>{navigator.serviceWorker.addEventListener('controllerchange',()=>{try{if(!sessionStorage.getItem('prov910_sw_reload_v9')){sessionStorage.setItem('prov910_sw_reload_v9','1');location.reload();}}catch(e){location.reload();}});}).catch(()=>{});}
