@@ -34,4 +34,4 @@ alter table public.reviews alter column status set default 'pending';
 -- Profiles: customers can only update the guide download timestamp.
 -- Consent audit fields are written by the auth trigger, not by the browser.
 revoke update on table public.profiles from anon, authenticated;
-grant update (guide_accessed_at) on table public.profiles to authenticated;
+grant update (full_name, guide_accessed_at) on table public.profiles to authenticated;
