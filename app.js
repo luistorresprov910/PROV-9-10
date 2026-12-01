@@ -131,8 +131,29 @@ async function loadAccountProfile(session){
   const guideStatus=$('#profileGuideStatus');
   if(guideStatus)guideStatus.textContent=data?.guide_accessed_at?'Guía disponible · descargada anteriormente':'Guía cristiana gratuita disponible en tu cuenta';
   const marketingStatus=$('#profileMarketingStatus');
-  if(marketingStatus)marketingStatus.textContent=data?.marketing_consent_at?'Has aceptado recibir novedades y ofertas.':'No estás suscrito/a a correos promocionales.';
+  if(marketingStatus)marketingStatus.textContent=data?.marketing_consent_at?'Has solicitado recibir novedades y ofertas.':'No estás suscrito/a a correos promocionales.';
+  await loadAccountOrders(user.id);
  }catch(error){console.warn('No se pudo cargar el perfil:',error);}
+}
+async function loadAccountOrders(userId){
+ const host=$('#profileOrders');
+ if(!host||!sb)return;
+ host.innerHTML='<p class="account-empty">Consultando tus pedidos…</p>';
+ try{
+  const {data,error}=await sb.from('orders').select('id,amount_total,currency,payment_status,items,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(20);
+  if(error)throw error;
+  if(!data?.length){host.innerHTML='<div class="account-empty"><strong>Aún no tienes pedidos.</strong><span>Cuando realices tu primera compra, podrás consultar aquí el estado y el resumen.</span></div>';return;}
+  host.innerHTML=data.map(order=>{
+   const date=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium'}).format(new Date(order.created_at));
+   const amount=(Number(order.amount_total||0)/100).toLocaleString('es-ES',{style:'currency',currency:String(order.currency||'eur').toUpperCase()});
+   const status=({paid:'Pagado',pending:'Pendiente',failed:'No completado',refunded:'Reembolsado'})[String(order.payment_status||'').toLowerCase()]||'En proceso';
+   const items=Array.isArray(order.items)?order.items.map(item=>String(item.name||item.product_name||'Producto')).join(', '):'Pedido PROV 9:10';
+   return '<article class="account-order"><div><strong>'+date+'</strong><span>'+items.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</span></div><div class="account-order-total"><strong>'+amount+'</strong><small>'+status+'</small></div></article>';
+  }).join('');
+ }catch(error){
+  console.warn('No se pudieron cargar los pedidos:',error);
+  host.innerHTML='<p class="account-empty">No se ha podido consultar el historial en este momento.</p>';
+ }
 }
 const profileForm=$('#profileForm');
 profileForm?.addEventListener('submit',async event=>{
@@ -144,12 +165,14 @@ profileForm?.addEventListener('submit',async event=>{
  if(!fullName){message.textContent='Escribe tu nombre.';return;}
  button.disabled=true;button.textContent='Guardando…';
  try{
-  const {error:authError}=await sb.auth.updateUser({data:{name:fullName}});
+  const {data:updated,error:authError}=await sb.auth.updateUser({data:{name:fullName}});
   if(authError)throw authError;
   const {error:profileError}=await sb.from('profiles').update({full_name:fullName}).eq('id',currentAuthSession.user.id);
   if(profileError)throw profileError;
+  if(updated?.user)currentAuthSession={...currentAuthSession,user:updated.user};
   message.textContent='Tus datos se han actualizado correctamente.';
   await loadAccountProfile(currentAuthSession);
+  if(typeof syncKlaviyoProfile==='function')await syncKlaviyoProfile(currentAuthSession);
  }catch(error){message.textContent=error.message||'No se han podido guardar los cambios.';}
  finally{button.disabled=false;button.textContent='Guardar cambios';}
 });
