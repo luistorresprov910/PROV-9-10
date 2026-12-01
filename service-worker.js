@@ -1,4 +1,4 @@
-const CACHE = 'prov910-auth-klaviyo-v31';
+const CACHE = 'prov910-auth-klaviyo-v32';
 const FILES = [
   './', './index.html', './sobre-mi.html', './productos.html', './producto.html', './contacto.html', './blog.html', './reviews.html',
   './styles.css', './app.js', './manifest.webmanifest',
