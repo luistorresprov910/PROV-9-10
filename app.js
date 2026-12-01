@@ -176,7 +176,7 @@ if(authForm) authForm.onsubmit=async e=>{
  if(!sb){$('#authMessage').textContent='No se ha podido conectar con Supabase. Recarga la página e inténtalo de nuevo.';return;}
  const form=e.currentTarget,button=$('#authSubmit');
  const d=new FormData(form),email=String(d.get('email')||'').trim().toLowerCase(),password=String(d.get('password')||'');
- if(!email||!password){$('#authMessage').textContent='Completa el correo y la contraseña.';return;}
+ if(!password||(!passwordRecoveryMode&&!email)){$('#authMessage').textContent=passwordRecoveryMode?'Escribe tu nueva contraseña.':'Completa el correo y la contraseña.';return;}
  authBusy=true;button.disabled=true;authResendButton.classList.add('hidden');
  $('#authMessage').textContent=authMode==='login'?'Iniciando sesión…':'Creando tu cuenta…';
  try{
@@ -185,9 +185,13 @@ if(authForm) authForm.onsubmit=async e=>{
      result=await sb.auth.updateUser({password});
      if(result.error)throw result.error;
      passwordRecoveryMode=false;
-     $('#authMessage').textContent='Contraseña actualizada correctamente. Ya puedes iniciar sesión.';
+     const recoveryEmail=$('#authForm [name="email"]');
+     if(recoveryEmail){recoveryEmail.required=true;recoveryEmail.readOnly=false;}
+     const recoveryPassword=$('#authForm [name="password"]');
+     if(recoveryPassword){recoveryPassword.autocomplete='current-password';recoveryPassword.placeholder='';recoveryPassword.value='';}
      const {data:{session:recoveredSession}}=await sb.auth.getSession();
      syncAuthUI(recoveredSession);
+     $('#authMessage').textContent='Contraseña actualizada correctamente.';
      return;
    }else if(authMode==='login'){
      result=await sb.auth.signInWithPassword({email,password});
@@ -305,6 +309,10 @@ if(sb){
    $('#authForm')?.classList.remove('hidden');
    $('#toggleAuth')?.classList.add('hidden');
    $('#logoutBtn')?.classList.add('hidden');
+   const recoveryEmail=$('#authForm [name="email"]');
+   if(recoveryEmail){recoveryEmail.required=false;recoveryEmail.value=session?.user?.email||'';recoveryEmail.readOnly=true;}
+   const recoveryPassword=$('#authForm [name="password"]');
+   if(recoveryPassword){recoveryPassword.value='';recoveryPassword.autocomplete='new-password';recoveryPassword.placeholder='Nueva contraseña';}
    $('#authTitle').textContent='Nueva contraseña';
    $('#authSubmit').textContent='Guardar nueva contraseña';
    $('#forgotPasswordBtn')?.classList.add('hidden');
