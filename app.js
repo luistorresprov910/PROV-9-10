@@ -198,7 +198,6 @@ if(authForm) authForm.onsubmit=async e=>{
        privacy_consent:d.get('privacyConsent')?'true':'false',
        marketing_consent:d.get('marketingConsent')?'true':'false'
      },emailRedirectTo:PROV910_AUTH_REDIRECT}});
-     if(result.data?.user) await trackKlaviyoSignup(result.data.user);
    }
    if(result.error) throw result.error;
    if(result.data.session){
@@ -248,6 +247,7 @@ async function trackKlaviyoSignup(user){
   await klaviyoRequest('events',{
    data:{type:'event',attributes:{
     properties:{source:'PROV 9:10 website',event_type:'customer_account_created'},
+    unique_id:'prov910-account-created-'+user.id,
     metric:{data:{type:'metric',attributes:{name:'Account Created'}}},
     profile:{data:{type:'profile',attributes:{
      email:user.email,
@@ -263,6 +263,7 @@ async function syncKlaviyoProfile(session){
  const user=session?.user;
  if(!user?.email)return;
  try{
+  await trackKlaviyoSignup(user);
   await klaviyoRequest('profiles',{
    data:{type:'profile',attributes:{
     email:user.email,
