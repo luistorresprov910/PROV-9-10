@@ -1,4 +1,4 @@
-// Configura aquí el proyecto Supabase antes de activar cuentas y captación real.
+// Conexión de producción a Supabase; utiliza solo la clave pública en el navegador.
 const SUPABASE_URL = 'https://mbhssbfjwraphbcaqmwd.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_FaPVT6fLfM1Y0l2UBQWM8g_xqinYbHs';
 const supabaseReady = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
