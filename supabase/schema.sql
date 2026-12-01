@@ -19,3 +19,13 @@ create table if not exists public.orders (
 );
 alter table public.orders enable row level security;
 create policy "Users can read their own orders" on public.orders for select to authenticated using (auth.uid() = user_id);
+
+
+-- PROV 9:10 account profile metadata (applied in the live project)
+alter table public.profiles
+  add column if not exists marketing_consent_at timestamptz,
+  add column if not exists marketing_consent_source text,
+  add column if not exists privacy_accepted_at timestamptz;
+
+-- New public reviews are held for moderation; only approved rows are visible.
+alter table public.reviews alter column status set default 'pending';
