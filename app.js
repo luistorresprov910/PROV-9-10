@@ -377,6 +377,24 @@ async function trackKlaviyoSignup(user){
   });
  }catch(error){console.warn('Klaviyo account-created event was not tracked:',error);}
 }
+async function trackKlaviyoLogin(user){
+ if(!user?.email)return;
+ try{
+  await klaviyoRequest('events',{
+   data:{type:'event',attributes:{
+    properties:{source:'PROV 9:10 website',event_type:'customer_login'},
+    unique_id:'prov910-account-login-'+user.id+'-'+Date.now(),
+    metric:{data:{type:'metric',attributes:{name:'Account Login'}}},
+    profile:{data:{type:'profile',attributes:{
+     email:user.email,
+     external_id:user.id,
+     first_name:String(user.user_metadata?.name||'').trim(),
+     locale:'es-ES'
+    }}}
+   }}
+  });
+ }catch(error){console.warn('Klaviyo account-login event was not tracked:',error);}
+}
 async function syncKlaviyoProfile(session){
  const user=session?.user;
  if(!user?.email)return;
@@ -417,7 +435,7 @@ if(sb){
  sb.auth.getSession().then(({data,error})=>{if(!error){syncAuthUI(data.session);if(data.session)syncKlaviyoProfile(data.session);}}).catch(()=>{$('#authMessage').textContent='No se ha podido recuperar la sesión. Recarga la página.';});
  sb.auth.onAuthStateChange((event,session)=>{
   syncAuthUI(session);
-  if(session&&(event==='SIGNED_IN'||event==='INITIAL_SESSION'))syncKlaviyoProfile(session);
+  if(session&&(event==='SIGNED_IN'||event==='INITIAL_SESSION'))syncKlaviyoProfile(session);\n  if(session&&event==='SIGNED_IN')trackKlaviyoLogin(session.user);
   if(event==='PASSWORD_RECOVERY'){
    passwordRecoveryMode=true;
    syncAuthUI(null);
