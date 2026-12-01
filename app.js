@@ -237,7 +237,7 @@ $('#logoutBtn').onclick=async()=>{
  $('#authMessage').textContent='Has cerrado sesión.';
 };
 async function klaviyoRequest(path,body){
- const response=await fetch('https://a.klaviyo.com/client/'+path+'/?company_id='+encodeURIComponent(KLAVIYO_PUBLIC_KEY),{
+ const response=await fetch('https://a.klaviyo.com/client/'+path+'?company_id='+encodeURIComponent(KLAVIYO_PUBLIC_KEY),{
   method:'POST',
   headers:{'accept':'application/vnd.api+json','content-type':'application/vnd.api+json','revision':KLAVIYO_REVISION},
   body:JSON.stringify(body)
