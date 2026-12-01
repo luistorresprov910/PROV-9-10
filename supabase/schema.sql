@@ -39,3 +39,15 @@ alter table public.reviews alter column status set default 'pending';
 -- Consent audit fields are written by the auth trigger, not by the browser.
 revoke update on table public.profiles from anon, authenticated;
 grant update (full_name, guide_accessed_at) on table public.profiles to authenticated;
+
+
+-- Private guide download is limited to authenticated users who explicitly requested it.
+drop policy if exists "Signed-in members can read the PROV 9:10 guide" on storage.objects;
+drop policy if exists "Members who requested the PROV 9:10 guide can read it" on storage.objects;
+create policy "Members who requested the PROV 9:10 guide can read it"
+on storage.objects for select to authenticated
+using (
+ bucket_id = 'prov910-guides'
+ and name = 'guia-prov910.pdf'
+ and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.guide_consent_at is not null)
+);
