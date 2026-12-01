@@ -435,7 +435,8 @@ if(sb){
  sb.auth.getSession().then(({data,error})=>{if(!error){syncAuthUI(data.session);if(data.session)syncKlaviyoProfile(data.session);}}).catch(()=>{$('#authMessage').textContent='No se ha podido recuperar la sesión. Recarga la página.';});
  sb.auth.onAuthStateChange((event,session)=>{
   syncAuthUI(session);
-  if(session&&(event==='SIGNED_IN'||event==='INITIAL_SESSION'))syncKlaviyoProfile(session);\n  if(session&&event==='SIGNED_IN')trackKlaviyoLogin(session.user);
+  if(session&&(event==='SIGNED_IN'||event==='INITIAL_SESSION'))syncKlaviyoProfile(session);
+  if(session&&event==='SIGNED_IN')trackKlaviyoLogin(session.user);
   if(event==='PASSWORD_RECOVERY'){
    passwordRecoveryMode=true;
    syncAuthUI(null);
