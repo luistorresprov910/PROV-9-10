@@ -561,8 +561,32 @@ async function initReviews(){
 }
 
 $('#year').textContent=new Date().getFullYear();renderProducts();renderProductDetail();renderCart();initReviews();if($('#productSearch'))$('#productSearch').addEventListener('input',renderProducts);if($('#clearProductSearch'))$('#clearProductSearch').onclick=()=>{$('#productSearch').value='';renderProducts();$('#productSearch').focus();};
-// Lead magnet: automatic first-visit popup, shown within the first five seconds.
-try{if(!sessionStorage.getItem('prov910_lead_seen')){setTimeout(()=>{if(!sessionStorage.getItem('prov910_lead_seen')){showModal('leadModal');sessionStorage.setItem('prov910_lead_seen','1');}},2200);}}catch(e){setTimeout(()=>showModal('leadModal'),2200);}
+// Regalo de bienvenida: popup automático para visitantes sin sesión.
+const leadModal=$('#leadModal');
+if(leadModal){
+ const leadTitle=leadModal.querySelector('h2');
+ const leadIntro=leadModal.querySelector('.modal-card > p:not(.eyebrow)');
+ const leadSubmit=leadModal.querySelector('#leadForm button[type="submit"]');
+ if(leadTitle)leadTitle.textContent='Crea tu cuenta y recibe GRATIS la guía cristiana';
+ if(leadIntro)leadIntro.textContent='Al crear tu cuenta gratuita en PROV 9:10 te regalamos nuestra guía práctica de consejos cristianos para fortalecer tu fe cada día.';
+ if(leadSubmit)leadSubmit.innerHTML='Crear mi cuenta y recibir la guía <span aria-hidden="true">→</span>';
+ const showWelcomeGift=async()=>{
+  try{
+   if(sessionStorage.getItem('prov910_lead_seen'))return;
+   if(sb){
+    const {data}=await sb.auth.getSession();
+    if(data?.session){sessionStorage.setItem('prov910_lead_seen','1');return;}
+   }
+   if(!document.querySelector('.modal:not(.hidden)')){
+    showModal('leadModal');
+    sessionStorage.setItem('prov910_lead_seen','1');
+   }
+  }catch(error){
+   if(!document.querySelector('.modal:not(.hidden)'))showModal('leadModal');
+  }
+ };
+ setTimeout(showWelcomeGift,3500);
+}
 // Los modales permanecen centrados y bloquean el fondo hasta cerrarse.
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape'){
