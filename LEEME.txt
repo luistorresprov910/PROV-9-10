@@ -11,8 +11,7 @@ QUÉ INCLUYE
 - Integración preparada para Stripe Checkout mediante Supabase Edge Functions y webhook.
 - Textos iniciales de privacidad y términos, pendientes de completar y revisar.
 
-IMPORTANTE: NO ESTÁ LISTA PARA COBRAR NI PARA REGISTRAR CUENTAS HASTA CONFIGURAR LOS SERVICIOS EXTERNOS.
-No se han inventado claves ni se han simulado pagos. En el estado actual, el catálogo y la cesta funcionan en el navegador; el pop-up se muestra automáticamente durante los primeros cinco segundos, pero el registro real de correos, las cuentas y los pagos necesitan configuración de Supabase y Stripe.
+IMPORTANTE: NO ESTÁ LISTA PARA COBRAR. Las cuentas Supabase están implementadas y conectadas al proyecto activo; revisa las pruebas de registro y recuperación de contraseña en producción. Los pagos siguen desactivados hasta completar Stripe, pedidos, impuestos y condiciones legales.
 
 PASO 1 — PUBLICAR LA PARTE VISUAL EN GITHUB PAGES
 1. Crea un repositorio público en GitHub, por ejemplo prov910-web.
@@ -143,3 +142,15 @@ PARA ACTUALIZAR GITHUB PAGES
 
 NOTA DE CONFIGURACIÓN
 Si el API de Supabase devuelve un error 401/403/404, el mensaje de la página de reseñas mostrará el código y el detalle recibido para identificar el ajuste pendiente. No se muestra una falsa confirmación ni se guardan reseñas únicamente en el navegador.
+
+
+ACTUALIZACIÓN TÉCNICA — 01/12/2026
+- Registro e inicio de sesión con correo y contraseña mediante Supabase Auth; confirmación por correo y sesión persistente.
+- Perfiles de cliente guardados en public.profiles mediante trigger de auth.users con RLS.
+- Se añadió aceptación de privacidad registrada en privacy_accepted_at, consentimiento separado para la guía y consentimiento opcional de marketing registrado en marketing_consent_at.
+- Sincronización de perfiles y evento "Account Created" con Klaviyo mediante su API pública. La suscripción de marketing solo se intenta si el perfil tiene consentimiento registrado; la lista de destino configurada es "Lista de email" (doble opt-in).
+- Se añadió el flujo de recuperación de contraseña desde la ventana de cuenta.
+- Las reseñas nuevas pasan a estado pending y requieren moderación antes de publicarse; las reseñas aprobadas existentes se conservan.
+- El service worker renueva la caché para servir la nueva versión de app.js.
+- IMPORTANTE: en Klaviyo no había flujos activos al revisar la cuenta. El evento de alta y los perfiles se sincronizan, pero todavía hay que crear y activar un flujo de bienvenida con el evento "Account Created" (y diseñar el email). El remitente actual usa un dominio gratuito; configura un dominio de envío propio y verifica DNS antes de activar campañas.
+- Completa y revisa los datos legales reales y prueba registro, confirmación, inicio de sesión, recuperación, consentimiento y sincronización en la URL publicada.
