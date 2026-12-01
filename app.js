@@ -59,6 +59,9 @@ function setAuthMode(mode){
  $('#authConsentWrap').classList.toggle('hidden',mode==='login');
  $('#authForm [name="name"]').required=mode==='signup';
  $('#authForm [name="guideConsent"]').required=false;
+ $('#authLegalWrap')?.classList.toggle('hidden',mode==='login');
+ $('#authMarketingWrap')?.classList.toggle('hidden',mode==='login');
+ $('#authForm [name="privacyConsent"]').required=mode==='signup';
  $('#toggleAuth').textContent=mode==='login'?'¿No tienes cuenta? Crear cuenta':'¿Ya tienes cuenta? Iniciar sesión';
  $('#forgotPasswordBtn')?.classList.toggle('hidden',mode!=='login'||passwordRecoveryMode);
  if(authResendButton) authResendButton.classList.add('hidden');
@@ -190,6 +193,7 @@ if(authForm) authForm.onsubmit=async e=>{
      result=await sb.auth.signUp({email,password,options:{data:{
        name:String(d.get('name')||'').trim(),
        guide_consent:d.get('guideConsent')?'true':'false',
+       privacy_consent:d.get('privacyConsent')?'true':'false',
        marketing_consent:d.get('marketingConsent')?'true':'false'
      },emailRedirectTo:PROV910_AUTH_REDIRECT}});
      if(result.data?.user) await trackKlaviyoSignup(result.data.user);
@@ -228,7 +232,7 @@ $('#logoutBtn').onclick=async()=>{
  $('#authMessage').textContent='Has cerrado sesión.';
 };
 async function klaviyoRequest(path,body){
- const response=await fetch('https://a.klaviyo.com/client/'+path+'?company_id='+encodeURIComponent(KLAVIYO_PUBLIC_KEY),{
+ const response=await fetch('https://a.klaviyo.com/client/'+path+'/?company_id='+encodeURIComponent(KLAVIYO_PUBLIC_KEY),{
   method:'POST',
   headers:{'accept':'application/vnd.api+json','content-type':'application/vnd.api+json','revision':KLAVIYO_REVISION},
   body:JSON.stringify(body)
@@ -325,6 +329,7 @@ if(leadForm) leadForm.addEventListener('submit',async e=>{
  }
  setAuthMode('signup');
  $('#authForm [name="guideConsent"]').checked=true;
+ $('#authForm [name="privacyConsent"]').checked=true;
  $('#authForm [name="name"]').value=name;
  $('#authForm [name="email"]').value=email;
  $('#authMessage').textContent='Solo falta crear tu contraseña. Después de confirmar tu correo podrás iniciar sesión y descargar la guía.';
