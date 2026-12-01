@@ -9,16 +9,20 @@ alter table public.leads enable row level security;
 create policy "Allow anonymous lead signup with consent" on public.leads for insert to anon, authenticated with check (consent = true);
 create table if not exists public.orders (
  id uuid primary key default gen_random_uuid(),
- user_id uuid not null references auth.users(id),
+ user_id uuid not null references auth.users(id) on delete cascade,
  stripe_session_id text unique not null,
- amount_total integer not null,
+ amount_total integer not null check (amount_total >= 0),
  currency text not null default 'eur',
- payment_status text not null default 'pending',
- items jsonb not null,
+ payment_status text not null default 'pending' check (payment_status in ('pending','paid','failed','refunded')),
+ items jsonb not null default '[]'::jsonb,
  created_at timestamptz not null default now()
 );
 alter table public.orders enable row level security;
-create policy "Users can read their own orders" on public.orders for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "Users can read their own orders" on public.orders;
+create policy "Users can read their own orders" on public.orders
+ for select to authenticated using ((select auth.uid()) = user_id);
+grant select on public.orders to authenticated;
+create index if not exists orders_user_created_idx on public.orders(user_id, created_at desc);
 
 
 -- PROV 9:10 account profile metadata (applied in the live project)
