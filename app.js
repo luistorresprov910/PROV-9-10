@@ -96,17 +96,63 @@ function syncAuthUI(session){
  currentAuthSession=session||null;
  const signedIn=Boolean(currentAuthSession);
  $('#guideAccess')?.classList.toggle('hidden',!signedIn);
+ $('#accountProfile')?.classList.toggle('hidden',!signedIn);
  $('#logoutBtn')?.classList.toggle('hidden',!signedIn);
  $('#toggleAuth')?.classList.toggle('hidden',signedIn);
  $('#forgotPasswordBtn')?.classList.toggle('hidden',signedIn||authMode!=='login');
  $('#authForm')?.classList.toggle('hidden',signedIn);
+ $('#authOtpForm')?.classList.add('hidden');
+ $('#authResendButton')?.classList.add('hidden');
  if(signedIn){
-   $('#authTitle').textContent='Tu cuenta';
-   $('#authMessage').textContent='Sesión iniciada como '+(currentAuthSession.user.email||'');
+   $('#authTitle').textContent='Mi cuenta';
+   $('#authMessage').textContent='';
+   loadAccountProfile(currentAuthSession);
  }else{
    setAuthMode('login');
  }
 }
+async function loadAccountProfile(session){
+ if(!sb||!session?.user)return;
+ const user=session.user;
+ const nameInput=$('#profileName');
+ const emailView=$('#profileEmail');
+ const createdView=$('#profileCreated');
+ const loginView=$('#profileLastLogin');
+ const greeting=$('#profileGreeting');
+ if(emailView)emailView.textContent=user.email||'—';
+ if(createdView)createdView.textContent=user.created_at?new Intl.DateTimeFormat('es-ES',{dateStyle:'long'}).format(new Date(user.created_at)):'—';
+ if(loginView)loginView.textContent=user.last_sign_in_at?new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short'}).format(new Date(user.last_sign_in_at)):'Sesión actual';
+ try{
+  const {data,error}=await sb.from('profiles').select('full_name,guide_accessed_at,marketing_consent_at').eq('id',user.id).maybeSingle();
+  if(error)throw error;
+  const name=data?.full_name||user.user_metadata?.name||'';
+  if(nameInput&&document.activeElement!==nameInput)nameInput.value=name;
+  if(greeting)greeting.textContent=name?('Hola, '+name.split(/\s+/)[0]):'Bienvenido/a';
+  const guideStatus=$('#profileGuideStatus');
+  if(guideStatus)guideStatus.textContent=data?.guide_accessed_at?'Guía disponible · descargada anteriormente':'Guía cristiana gratuita disponible en tu cuenta';
+  const marketingStatus=$('#profileMarketingStatus');
+  if(marketingStatus)marketingStatus.textContent=data?.marketing_consent_at?'Has aceptado recibir novedades y ofertas.':'No estás suscrito/a a correos promocionales.';
+ }catch(error){console.warn('No se pudo cargar el perfil:',error);}
+}
+const profileForm=$('#profileForm');
+profileForm?.addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(!sb||!currentAuthSession)return;
+ const button=profileForm.querySelector('button[type="submit"]');
+ const message=$('#profileSaveMessage');
+ const fullName=String(new FormData(profileForm).get('full_name')||'').trim();
+ if(!fullName){message.textContent='Escribe tu nombre.';return;}
+ button.disabled=true;button.textContent='Guardando…';
+ try{
+  const {error:authError}=await sb.auth.updateUser({data:{name:fullName}});
+  if(authError)throw authError;
+  const {error:profileError}=await sb.from('profiles').update({full_name:fullName}).eq('id',currentAuthSession.user.id);
+  if(profileError)throw profileError;
+  message.textContent='Tus datos se han actualizado correctamente.';
+  await loadAccountProfile(currentAuthSession);
+ }catch(error){message.textContent=error.message||'No se han podido guardar los cambios.';}
+ finally{button.disabled=false;button.textContent='Guardar cambios';}
+});
 const authForm=$('#authForm');
 // Acceso más cómodo: autocompletado correcto y opción para ver la contraseña.
 const authEmailInput=authForm?.querySelector('[name="email"]');
