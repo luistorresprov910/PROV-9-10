@@ -95,7 +95,7 @@ function setAuthMode(mode){
 function syncAuthUI(session){
  currentAuthSession=session||null;
  const signedIn=Boolean(currentAuthSession);
- $('#guideAccess')?.classList.toggle('hidden',!signedIn);
+ $('#guideAccess')?.classList.add('hidden');
  $('#accountProfile')?.classList.toggle('hidden',!signedIn);
  $('#logoutBtn')?.classList.toggle('hidden',!signedIn);
  $('#toggleAuth')?.classList.toggle('hidden',signedIn);
@@ -123,13 +123,16 @@ async function loadAccountProfile(session){
  if(createdView)createdView.textContent=user.created_at?new Intl.DateTimeFormat('es-ES',{dateStyle:'long'}).format(new Date(user.created_at)):'—';
  if(loginView)loginView.textContent=user.last_sign_in_at?new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short'}).format(new Date(user.last_sign_in_at)):'Sesión actual';
  try{
-  const {data,error}=await sb.from('profiles').select('full_name,guide_accessed_at,marketing_consent_at').eq('id',user.id).maybeSingle();
+  const {data,error}=await sb.from('profiles').select('full_name,guide_accessed_at,guide_consent_at,marketing_consent_at').eq('id',user.id).maybeSingle();
   if(error)throw error;
   const name=data?.full_name||user.user_metadata?.name||'';
   if(nameInput&&document.activeElement!==nameInput)nameInput.value=name;
   if(greeting)greeting.textContent=name?('Hola, '+name.split(/\s+/)[0]):'Bienvenido/a';
+  const guideGranted=Boolean(data?.guide_consent_at);
   const guideStatus=$('#profileGuideStatus');
-  if(guideStatus)guideStatus.textContent=data?.guide_accessed_at?'Guía disponible · descargada anteriormente':'Guía cristiana gratuita disponible en tu cuenta';
+  if(guideStatus)guideStatus.textContent=!guideGranted?'No has solicitado acceso a la guía.':data?.guide_accessed_at?'Guía disponible · descargada anteriormente':'Guía cristiana gratuita disponible en tu cuenta';
+  $('#profileGuideLink')?.classList.toggle('hidden',!guideGranted);
+  $('#guideAccess')?.classList.toggle('hidden',!guideGranted);
   const marketingStatus=$('#profileMarketingStatus');
   if(marketingStatus)marketingStatus.textContent=data?.marketing_consent_at?'Has solicitado recibir novedades y ofertas.':'No estás suscrito/a a correos promocionales.';
   await loadAccountOrders(user.id);
@@ -335,6 +338,9 @@ async function downloadMemberGuide(event){
  const link=$('#guideAccess a');
  if(link){link.textContent='Preparando descarga…';link.setAttribute('aria-disabled','true');}
  try{
+   const {data:consentProfile,error:consentError}=await sb.from('profiles').select('guide_consent_at').eq('id',currentAuthSession.user.id).maybeSingle();
+   if(consentError)throw consentError;
+   if(!consentProfile?.guide_consent_at)throw new Error('Esta guía es un regalo opcional. Solicita el acceso marcando la casilla correspondiente al crear tu cuenta.');
    const {data:prepared,error:prepareError}=await sb.functions.invoke('ensure-prov910-guide',{body:{}});
    if(prepareError||!prepared?.ready) throw prepareError||new Error(prepared?.error||'No se ha podido preparar la guía.');
    const {data,error}=await sb.storage.from('prov910-guides').createSignedUrl('guia-prov910.pdf',300,{download:true});
