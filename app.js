@@ -186,7 +186,8 @@ if(authForm) authForm.onsubmit=async e=>{
      if(result.error)throw result.error;
      passwordRecoveryMode=false;
      $('#authMessage').textContent='Contraseña actualizada correctamente. Ya puedes iniciar sesión.';
-     syncAuthUI(currentAuthSession);
+     const {data:{session:recoveredSession}}=await sb.auth.getSession();
+     syncAuthUI(recoveredSession);
      return;
    }else if(authMode==='login'){
      result=await sb.auth.signInWithPassword({email,password});
@@ -246,9 +247,7 @@ async function trackKlaviyoSignup(user){
  try{
   await klaviyoRequest('events',{
    data:{type:'event',attributes:{
-    properties:{source:'PROV 9:10 website',event_type:'customer_account_created'}
-   },
-   relationships:{
+    properties:{source:'PROV 9:10 website',event_type:'customer_account_created'},
     metric:{data:{type:'metric',attributes:{name:'Account Created'}}},
     profile:{data:{type:'profile',attributes:{
      email:user.email,
@@ -256,7 +255,6 @@ async function trackKlaviyoSignup(user){
      first_name:String(user.user_metadata?.name||'').trim(),
      locale:'es-ES'
     }}}
-   }
    }}
   });
  }catch(error){console.warn('Klaviyo account-created event was not tracked:',error);}
