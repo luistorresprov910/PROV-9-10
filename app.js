@@ -146,7 +146,7 @@ const authResendButton=document.createElement('button');
 let resendCooldownUntil=0;
 authResendButton.type='button';
 authResendButton.className='text-btn hidden';
-authResendButton.textContent='Reenviar correo de confirmación';
+authResendButton.textContent='Reenviar código de confirmación';
 function startResendCooldown(seconds=60){
  resendCooldownUntil=Date.now()+seconds*1000;
  authResendButton.disabled=true;
@@ -157,7 +157,7 @@ function startResendCooldown(seconds=60){
      setTimeout(tick,1000);
    }else{
      authResendButton.disabled=false;
-     authResendButton.textContent='Reenviar correo de confirmación';
+     authResendButton.textContent='Reenviar código de confirmación';
    }
  };
  tick();
@@ -168,11 +168,11 @@ authResendButton.addEventListener('click',async()=>{
  const email=String(new FormData(authForm).get('email')||'').trim().toLowerCase();
  if(!email){$('#authMessage').textContent='Escribe tu correo electrónico primero.';return;}
  authResendButton.disabled=true;
- $('#authMessage').textContent='Enviando un nuevo correo de confirmación…';
+ $('#authMessage').textContent='Enviando un nuevo código…';
  try{
-   const {error}=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:PROV910_AUTH_REDIRECT}});
+   const {error}=await sb.auth.resend({type:'signup',email});
    if(error) throw error;
-   $('#authMessage').textContent='Si la cuenta necesita confirmación, recibirás un nuevo correo. Utiliza únicamente el enlace más reciente; los anteriores pueden dejar de funcionar.';
+   $('#authMessage').textContent='Si la cuenta necesita confirmación, recibirás un nuevo código. Introduce siempre el código más reciente.';
    startResendCooldown(60);
  }catch(error){
    const msg=String(error.message||'');
@@ -186,7 +186,76 @@ authResendButton.addEventListener('click',async()=>{
    }
  }
 });
+
 authForm?.insertAdjacentElement('afterend',authResendButton);
+const authOtpForm=document.createElement('form');
+authOtpForm.id='authOtpForm';authOtpForm.className='auth-otp-form hidden';
+authOtpForm.innerHTML='<p class="eyebrow">VERIFICACIÓN DE CORREO</p><p class="otp-intro">Hemos enviado un código de un solo uso a:</p><p class="otp-email" id="authOtpEmail"></p><label for="authOtpCode">Código de confirmación<input id="authOtpCode" name="token" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="Introduce el código" required></label><button class="btn btn-dark" type="submit" id="authOtpSubmit">Confirmar correo</button><button class="text-btn" type="button" id="authOtpBack">Volver a iniciar sesión</button>';
+authForm?.insertAdjacentElement('afterend',authOtpForm);
+authOtpForm.appendChild(authResendButton);
+let pendingSignupEmail='';
+function showSignupOtp(email){
+ pendingSignupEmail=String(email||'').trim().toLowerCase();
+ if(authEmailInput)authEmailInput.value=pendingSignupEmail;
+ authForm?.classList.add('hidden');
+ authOtpForm.classList.remove('hidden');
+ $('#authOtpEmail').textContent=pendingSignupEmail;
+ $('#authTitle').textContent='Confirma tu correo';
+ $('#toggleAuth')?.classList.add('hidden');
+ $('#forgotPasswordBtn')?.classList.add('hidden');
+ authResendButton.classList.remove('hidden');
+ authResendButton.textContent='Reenviar código de confirmación';
+ $('#authMessage').textContent='Abre el correo de PROV 9:10, copia el código y escríbelo aquí. Si no lo ves, revisa Spam o Promociones.';
+ requestAnimationFrame(()=>$('#authOtpCode')?.focus({preventScroll:true}));
+}
+$('#authOtpBack')?.addEventListener('click',()=>{
+ authOtpForm.classList.add('hidden');
+ authForm?.classList.remove('hidden');
+ authResendButton.classList.add('hidden');
+ $('#toggleAuth')?.classList.remove('hidden');
+ setAuthMode('login');
+ $('#authMessage').textContent='Introduce tu correo y contraseña para acceder.';
+});
+authOtpForm.addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(authBusy)return;
+ const token=String(new FormData(authOtpForm).get('token')||'').replace(/\\s+/g,'');
+ const email=pendingSignupEmail||String(authEmailInput?.value||'').trim().toLowerCase();
+ if(!email||!/^\\d{6,8}$/.test(token)){
+  $('#authMessage').textContent='Introduce el código numérico que aparece en el correo.';
+  return;
+ }
+ if(!sb){$('#authMessage').textContent='No se ha podido conectar con el servicio de cuentas. Recarga la página.';return;}
+ const button=$('#authOtpSubmit');
+ authBusy=true;button.disabled=true;button.textContent='VERIFICANDO…';
+ $('#authMessage').textContent='Comprobando tu código…';
+ try{
+  const {data,error}=await sb.auth.verifyOtp({email,token,type:'email'});
+  if(error)throw error;
+  authOtpForm.classList.add('hidden');
+  authResendButton.classList.add('hidden');
+  authForm?.classList.remove('hidden');
+  pendingSignupEmail='';
+  if(data.session){
+   syncAuthUI(data.session);
+   $('#authMessage').textContent='¡Correo confirmado! Tu cuenta ya está activa y has iniciado sesión.';
+  }else{
+   syncAuthUI(null);
+   setAuthMode('login');
+   if(authEmailInput)authEmailInput.value=email;
+   $('#authMessage').textContent='Correo confirmado. Ya puedes iniciar sesión con tu contraseña.';
+  }
+ }catch(error){
+  const msg=String(error.message||'');
+  $('#authMessage').textContent=/expired|invalid|not found|token/i.test(msg)
+   ?'El código no es válido o ha caducado. Solicita uno nuevo y utiliza el último que recibas.'
+   :(msg||'No se ha podido confirmar el correo. Inténtalo de nuevo.');
+  authResendButton.classList.remove('hidden');
+ }finally{
+  authBusy=false;button.disabled=false;button.textContent='Confirmar correo';
+ }
+});
+
 async function downloadMemberGuide(event){
  event?.preventDefault();
  if(!sb||!currentAuthSession){
@@ -247,15 +316,14 @@ if(authForm) authForm.onsubmit=async e=>{
        guide_consent:d.get('guideConsent')?'true':'false',
        privacy_consent:d.get('privacyConsent')?'true':'false',
        marketing_consent:d.get('marketingConsent')?'true':'false'
-     },emailRedirectTo:PROV910_AUTH_REDIRECT}});
+     }}});
    }
    if(result.error) throw result.error;
    if(result.data.session){
      syncAuthUI(result.data.session);
      $('#authMessage').textContent='Sesión iniciada correctamente. Ya puedes descargar tu guía.';
    }else if(authMode==='signup'){
-     authResendButton.classList.remove('hidden');
-     $('#authMessage').textContent='Solicitud de registro recibida. Si ese correo ya tenía una cuenta, cambia a «Iniciar sesión». Si es un registro nuevo, confirma el correo que te hemos enviado. Si el enlace caducó, solicita uno nuevo aquí.';
+     showSignupOtp(email);
    }else{
      $('#authMessage').textContent='No se ha iniciado sesión. Comprueba que has confirmado tu correo y que la contraseña es correcta.';
      authResendButton.classList.remove('hidden');
@@ -263,8 +331,8 @@ if(authForm) authForm.onsubmit=async e=>{
  }catch(err){
    const msg=String(err.message||'');
    if(/email not confirmed/i.test(msg)||err.code==='email_not_confirmed'){
-     $('#authMessage').textContent='Tu correo todavía no está confirmado. Solicita un nuevo enlace de confirmación.';
-     authResendButton.classList.remove('hidden');
+     showSignupOtp(email);
+     $('#authMessage').textContent='Tu correo todavía no está confirmado. Introduce el código que recibiste o solicita uno nuevo.';
    }else if(/invalid login credentials/i.test(msg)){
      $('#authMessage').textContent='El correo o la contraseña no son correctos. Si todavía no has confirmado el correo, solicita un nuevo enlace.';
      authResendButton.classList.remove('hidden');
