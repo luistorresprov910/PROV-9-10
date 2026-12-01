@@ -154,3 +154,12 @@ ACTUALIZACIÓN TÉCNICA — 01/12/2026
 - El service worker renueva la caché para servir la nueva versión de app.js.
 - IMPORTANTE: en Klaviyo no había flujos activos al revisar la cuenta. El evento de alta y los perfiles se sincronizan, pero todavía hay que crear y activar un flujo de bienvenida con el evento "Account Created" (y diseñar el email). El remitente actual usa un dominio gratuito; configura un dominio de envío propio y verifica DNS antes de activar campañas.
 - Completa y revisa los datos legales reales y prueba registro, confirmación, inicio de sesión, recuperación, consentimiento y sincronización en la URL publicada.
+
+
+REVISIÓN TÉCNICA — 01/12/2026
+- Corregida la recuperación de contraseña: el formulario ya no exige volver a escribir el correo cuando se llega desde el enlace de recuperación; el campo se rellena y queda bloqueado mientras se define la nueva contraseña.
+- Ajustadas las llamadas del navegador a las rutas canónicas de Klaviyo Client API (sin barra final).
+- Endurecidos los permisos de public.profiles: el usuario autenticado solo puede actualizar guide_accessed_at; los campos de consentimiento quedan fuera de la escritura directa del navegador.
+- Verificado en la base activa: el trigger auth.users -> private.handle_new_prov910_user existe; RLS está activado en profiles y reviews; policies de profiles limitan lectura/actualización al propio usuario; policies de reviews mantienen moderación pendiente.
+- Verificado que hay 2 perfiles y 4 reseñas en la base activa.
+- Pendiente de prueba end-to-end con un correo real, configuración de Redirect URLs en Supabase y flujo de bienvenida en Klaviyo.
