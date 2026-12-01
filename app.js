@@ -41,33 +41,24 @@ function saveCart(){localStorage.setItem('prov910_cart',JSON.stringify(cart));re
 function addToCart(id){const size=$('#size-'+id)?.value;if(!size){alert('Selecciona una talla antes de añadir el anillo.');return;}const p=products.find(x=>x.id===id);const variant=p?.finishes?$('#finish-'+id)?.value:'';if(p?.finishes&&!variant){alert('Selecciona un acabado antes de añadir el anillo.');return;}const item=cart.find(x=>x.id===id&&x.size===size&&(x.variant||'')===variant);if(item)item.qty++;else cart.push({id,size,variant,qty:1});saveCart();openCart();}
 function renderCart(){const count=cart.reduce((a,x)=>a+x.qty,0);$('#cartCount').textContent=count;const host=$('#cartItems');if(!host)return;if(!cart.length){host.innerHTML='<p class="empty">Tu cesta está vacía.</p>';}else{host.innerHTML=cart.map((x,i)=>{const p=products.find(y=>y.id===x.id);if(!p)return '';return `<div class="cart-line"><img src="${p.image}" alt=""><div><strong>${p.name}</strong><small>Talla ${x.size}${x.variant?` · Acabado ${x.variant}`:''} · Cantidad ${x.qty}</small><small>${euro(p.price*x.qty)}</small></div><button class="remove" data-remove="${i}">Quitar</button></div>`}).join('');host.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{cart.splice(+b.dataset.remove,1);saveCart();});}$('#cartTotal').textContent=euro(cart.reduce((a,x)=>a+(products.find(p=>p.id===x.id)?.price||0)*x.qty,0));}
 function openCart(){$('#cartDrawer').classList.remove('hidden');$('#scrim').classList.remove('hidden');}function closeCart(){$('#cartDrawer').classList.add('hidden');$('#scrim').classList.add('hidden');}
-let provModalScrollY=0;
 function showModal(id){
  const modal=$('#'+id);if(!modal)return;
  modal.__previousFocus=document.activeElement;
- if(!document.body.classList.contains('modal-open')){
-  provModalScrollY=window.scrollY||window.pageYOffset||0;
-  document.body.style.top='-'+provModalScrollY+'px';
-  document.body.classList.add('modal-open');
- }
+ document.body.classList.add('modal-open');
  modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');
  modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
  requestAnimationFrame(()=>{
-  const target=modal.querySelector('input:not([type="hidden"]):not([readonly]),button:not([data-close]),a[href],select,textarea');
+  const target=modal.querySelector('#accountProfile:not(.hidden) input:not([type="hidden"]),input:not([type="hidden"]):not([readonly]),button:not([data-close]),a[href],select,textarea');
   target?.focus({preventScroll:true});
  });
 }
 function hideModal(id){
  const modal=$('#'+id);if(!modal)return;
  modal.classList.add('hidden');modal.setAttribute('aria-hidden','true');
- if(!document.querySelector('.modal:not(.hidden)')){
-  document.body.classList.remove('modal-open');
-  document.body.style.top='';
-  window.scrollTo(0,provModalScrollY);
- }
+ if(!document.querySelector('.modal:not(.hidden)'))document.body.classList.remove('modal-open');
  modal.__previousFocus?.focus?.({preventScroll:true});
 }
-$('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');$('#accountBtn').onclick=()=>showModal('accountModal');$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
+$('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');$('#accountBtn').onclick=()=>{if(currentAuthSession){$('#authTitle').textContent='Mi perfil';$('#authForm')?.classList.add('hidden');$('#authMessage')?.classList.add('hidden');$('#toggleAuth')?.classList.add('hidden');$('#forgotPasswordBtn')?.classList.add('hidden');$('#accountProfile')?.classList.remove('hidden');loadAccountProfile(currentAuthSession);}else{showModal('accountModal');}};$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
 if($('#contactForm'))$('#contactForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const subject=encodeURIComponent('Consulta desde la web PROV 9:10');const body=encodeURIComponent(`Nombre: ${d.get('name')}\nCorreo: ${d.get('email')}\n\n${d.get('message')}`);$('#contactMsg').textContent='Se abrirá tu aplicación de correo para enviar el mensaje.';location.href=`mailto:hola@prov910.com?subject=${subject}&body=${body}`;};
 const PROV910_AUTH_REDIRECT = 'https://luistorresprov910.github.io/PROV-9-10/index.html';
 const KLAVIYO_PUBLIC_KEY = 'VEYywA';
@@ -95,6 +86,8 @@ function setAuthMode(mode){
 function syncAuthUI(session){
  currentAuthSession=session||null;
  const signedIn=Boolean(currentAuthSession);
+ const accountButton=$('#accountBtn');
+ if(accountButton){accountButton.textContent=signedIn?'MI PERFIL':'♙';accountButton.setAttribute('aria-label',signedIn?'Abrir mi perfil':'Iniciar sesión');accountButton.title=signedIn?'Mi perfil':'Iniciar sesión';accountButton.classList.toggle('account-signed-in',signedIn);}
  $('#guideAccess')?.classList.add('hidden');
  $('#accountProfile')?.classList.toggle('hidden',!signedIn);
  $('#logoutBtn')?.classList.toggle('hidden',!signedIn);
@@ -104,7 +97,7 @@ function syncAuthUI(session){
  $('#authOtpForm')?.classList.add('hidden');
  $('#authResendButton')?.classList.add('hidden');
  if(signedIn){
-   $('#authTitle').textContent='Mi cuenta';
+   $('#authTitle').textContent='Mi perfil';
    $('#authMessage').textContent='';
    loadAccountProfile(currentAuthSession);
  }else{
