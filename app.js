@@ -219,9 +219,9 @@ $('#authOtpBack')?.addEventListener('click',()=>{
 authOtpForm.addEventListener('submit',async event=>{
  event.preventDefault();
  if(authBusy)return;
- const token=String(new FormData(authOtpForm).get('token')||'').replace(/\\s+/g,'');
+ const token=String(new FormData(authOtpForm).get('token')||'').replace(/\s+/g,'');
  const email=pendingSignupEmail||String(authEmailInput?.value||'').trim().toLowerCase();
- if(!email||!/^\\d{6,8}$/.test(token)){
+ if(!email||!/^\d{6,8}$/.test(token)){
   $('#authMessage').textContent='Introduce el código numérico que aparece en el correo.';
   return;
  }
