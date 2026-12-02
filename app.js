@@ -59,7 +59,7 @@ function hideModal(id){
  modal.__previousFocus?.focus?.({preventScroll:true});
 }
 $('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');if($('#accountBtn'))$('#accountBtn').onclick=async()=>{try{const {data,error}=sb?await sb.auth.getSession():{data:{session:null},error:null};if(error)throw error;if(data.session){location.href='perfil.html';return;}showModal('accountModal');setAuthMode('login');}catch(error){console.warn('No se pudo comprobar la sesión:',error);showModal('accountModal');setAuthMode('login');}};$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
-if($('#contactForm'))$('#contactForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const subject=encodeURIComponent('Consulta desde la web PROV 9:10');const body=encodeURIComponent(`Nombre: ${d.get('name')}\nCorreo: ${d.get('email')}\n\n${d.get('message')}`);$('#contactMsg').textContent='Se abrirá tu aplicación de correo para enviar el mensaje.';location.href=`mailto:hola@prov910.com?subject=${subject}&body=${body}`;};
+if($('#contactForm'))$('#contactForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const subject=encodeURIComponent('Consulta desde la web PROV 9:10');const body=encodeURIComponent(`Nombre: ${d.get('name')}\nCorreo: ${d.get('email')}\n\n${d.get('message')}`);$('#contactMsg').textContent='Se abrirá tu aplicación de correo para enviar el mensaje.';location.href=`mailto:prov910rings@gmail.com?subject=${subject}&body=${body}`;};
 const PROV910_AUTH_REDIRECT = 'https://luistorresprov910.github.io/PROV-9-10/index.html';
 const KLAVIYO_PUBLIC_KEY = 'VEYywA';
 const KLAVIYO_EMAIL_LIST_ID = 'WQw9pU';
@@ -391,6 +391,7 @@ if(authForm) authForm.onsubmit=async e=>{
      }}});
    }
    if(result.error) throw result.error;
+   if(authMode==='signup'&&result.data?.user) await trackKlaviyoSignup(result.data.user);
    if(result.data.session){
      syncAuthUI(result.data.session);
      location.href='perfil.html';
@@ -484,9 +485,6 @@ async function syncKlaviyoProfile(session){
   });
   const {data:profile}=await sb.from('profiles').select('marketing_consent_at').eq('id',user.id).maybeSingle();
   if(profile?.marketing_consent_at){
-   const createdAt=Date.parse(user.created_at||'');
-   const accountCreatedRecently=Number.isFinite(createdAt)&&Date.now()>=createdAt&&Date.now()-createdAt<48*60*60*1000;
-   if(accountCreatedRecently) await trackKlaviyoSignup(user);
    const key='prov910_klaviyo_optin_'+user.id;
    if(!localStorage.getItem(key)){
     await klaviyoRequest('subscriptions',{
