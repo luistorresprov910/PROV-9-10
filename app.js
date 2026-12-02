@@ -58,7 +58,7 @@ function hideModal(id){
  if(!document.querySelector('.modal:not(.hidden)'))document.body.classList.remove('modal-open');
  modal.__previousFocus?.focus?.({preventScroll:true});
 }
-$('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');$('#accountBtn').onclick=()=>{if(currentAuthSession){showModal('accountModal');$('#authTitle').textContent='Mi perfil';$('#authForm')?.classList.add('hidden');$('#authMessage')?.classList.add('hidden');$('#toggleAuth')?.classList.add('hidden');$('#forgotPasswordBtn')?.classList.add('hidden');$('#accountProfile')?.classList.remove('hidden');loadAccountProfile(currentAuthSession);}else{showModal('accountModal');}};$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
+$('#cartBtn').onclick=openCart;$('#closeCart').onclick=closeCart;$('#scrim').onclick=closeCart;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>hideModal(b.dataset.close));document.querySelector('a[href="#privacy"]').onclick=e=>{e.preventDefault();showModal('privacy')};document.querySelector('a[href="#terms"]').onclick=e=>{e.preventDefault();showModal('terms')};if($('#openLead'))$('#openLead').onclick=()=>showModal('leadModal');if($('#accountBtn'))$('#accountBtn').onclick=async()=>{try{const {data,error}=sb?await sb.auth.getSession():{data:{session:null},error:null};if(error)throw error;if(data.session){location.href='perfil.html';return;}showModal('accountModal');setAuthMode('login');}catch(error){console.warn('No se pudo comprobar la sesión:',error);showModal('accountModal');setAuthMode('login');}};$('#menuBtn').onclick=()=>$('#nav').classList.toggle('open');
 if($('#contactForm'))$('#contactForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const subject=encodeURIComponent('Consulta desde la web PROV 9:10');const body=encodeURIComponent(`Nombre: ${d.get('name')}\nCorreo: ${d.get('email')}\n\n${d.get('message')}`);$('#contactMsg').textContent='Se abrirá tu aplicación de correo para enviar el mensaje.';location.href=`mailto:hola@prov910.com?subject=${subject}&body=${body}`;};
 const PROV910_AUTH_REDIRECT = 'https://luistorresprov910.github.io/PROV-9-10/index.html';
 const KLAVIYO_PUBLIC_KEY = 'VEYywA';
@@ -87,7 +87,7 @@ function syncAuthUI(session){
  currentAuthSession=session||null;
  const signedIn=Boolean(currentAuthSession);
  const accountButton=$('#accountBtn');
- if(accountButton){accountButton.textContent=signedIn?'MI PERFIL':'♙';accountButton.setAttribute('aria-label',signedIn?'Abrir mi perfil':'Iniciar sesión');accountButton.title=signedIn?'Mi perfil':'Iniciar sesión';accountButton.classList.toggle('account-signed-in',signedIn);}
+ if(accountButton){accountButton.textContent='♙';accountButton.setAttribute('aria-label',signedIn?'Abrir mi perfil':'Iniciar sesión');accountButton.title=signedIn?'Mi perfil':'Iniciar sesión';accountButton.classList.toggle('account-signed-in',signedIn);}
  $('#guideAccess')?.classList.add('hidden');
  $('#accountProfile')?.classList.toggle('hidden',!signedIn);
  $('#logoutBtn')?.classList.toggle('hidden',!signedIn);
@@ -304,7 +304,8 @@ authOtpForm.addEventListener('submit',async event=>{
   pendingSignupEmail='';
   if(data.session){
    syncAuthUI(data.session);
-   $('#authMessage').textContent='¡Correo confirmado! Tu cuenta ya está activa y has iniciado sesión.';
+   if(document.body.dataset.page==='profile'){location.href='perfil.html';return;}
+   location.href='perfil.html';
   }else{
    syncAuthUI(null);
    setAuthMode('login');
@@ -392,7 +393,8 @@ if(authForm) authForm.onsubmit=async e=>{
    if(result.error) throw result.error;
    if(result.data.session){
      syncAuthUI(result.data.session);
-     $('#authMessage').textContent='Sesión iniciada correctamente. Ya puedes descargar tu guía.';
+     location.href='perfil.html';
+     return;
    }else if(authMode==='signup'){
      showSignupOtp(email);
    }else{
@@ -419,6 +421,7 @@ $('#logoutBtn').onclick=async()=>{
  const {error}=await sb.auth.signOut();
  if(error){$('#authMessage').textContent=error.message;return;}
  syncAuthUI(null);
+ if(document.body.dataset.page==='profile'){location.href='index.html';return;}
  $('#authMessage').textContent='Has cerrado sesión.';
 };
 async function klaviyoRequest(path,body){
@@ -503,7 +506,7 @@ async function syncKlaviyoProfile(session){
  }catch(error){console.warn('Klaviyo profile sync was not completed:',error);}
 }
 if(sb){
- sb.auth.getSession().then(({data,error})=>{if(!error){syncAuthUI(data.session);if(data.session)syncKlaviyoProfile(data.session);}}).catch(()=>{$('#authMessage').textContent='No se ha podido recuperar la sesión. Recarga la página.';});
+ sb.auth.getSession().then(({data,error})=>{if(!error){syncAuthUI(data.session);if(data.session)syncKlaviyoProfile(data.session);if(document.body.dataset.page==='profile'){if(data.session){$('#memberProfilePage')?.classList.remove('hidden');$('#profileLoading')?.classList.add('hidden');loadAccountProfile(data.session);}else{location.replace('index.html?cuenta=login');}}else if(location.search.includes('cuenta=login')&&!data.session){showModal('accountModal');setAuthMode('login');}}}).catch(()=>{if(document.body.dataset.page==='profile'){const loading=$('#profileLoading');if(loading)loading.textContent='No se ha podido comprobar tu sesión. Recarga la página.';}else{$('#authMessage').textContent='No se ha podido recuperar la sesión. Recarga la página.';}});
  sb.auth.onAuthStateChange((event,session)=>{
   syncAuthUI(session);
   if(session&&(event==='SIGNED_IN'||event==='INITIAL_SESSION'))syncKlaviyoProfile(session);
